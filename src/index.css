@@ -1,0 +1,117 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+@layer base {
+  :root {
+    --paper-bg: #FAF8F4;
+    --card-bg: #FFFFFF;
+    --ink-primary: #182230;
+    --ink-secondary: #4B5B70;
+    --accent-navy: #1E3A8A;
+    --accent-blue: #2563EB;
+    --accent-amber: #D97706;
+    --accent-emerald: #059669;
+    --accent-rose: #E11D48;
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+    background-color: var(--paper-bg);
+    color: var(--ink-primary);
+    overflow-x: hidden;
+  }
+}
+
+/* 优雅的方格坐标纸微纹理 */
+.bg-math-grid {
+  background-image:
+    linear-gradient(to right, rgba(30, 58, 138, 0.042) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(30, 58, 138, 0.042) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* KaTeX 视觉微调：兼顾桌面印刷级质感与手机端可读性 */
+.katex {
+  font-size: 1.05em;
+  color: inherit;
+}
+
+@media (max-width: 640px) {
+  .katex {
+    font-size: 0.96em;
+  }
+}
+
+.katex-display {
+  margin: 0.65rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: 0.25rem 0.125rem;
+}
+
+/* 隐藏滚动条辅助类（手机端横向滑块更清爽） */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* 移动端底部安全区适配 */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* 3D 闪卡翻转样式 */
+.perspective-1200 {
+  perspective: 1200px;
+}
+
+.transform-style-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+/* 自定义滑块样式（加大触控热区，手机更好拖） */
+input[type="range"].math-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 7px;
+  border-radius: 999px;
+  background: #E2E8F0;
+  outline: none;
+  touch-action: pan-y;
+}
+
+input[type="range"].math-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #1E3A8A;
+  border: 3px solid #FFFFFF;
+  box-shadow: 0 2px 6px rgba(30, 58, 138, 0.35);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+input[type="range"].math-slider::-webkit-slider-thumb:hover,
+input[type="range"].math-slider::-webkit-slider-thumb:active {
+  transform: scale(1.14);
+}
