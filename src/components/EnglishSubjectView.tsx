@@ -1,0 +1,1005 @@
+import React, { useEffect, useMemo, useState } from 'react'
+import {
+  BookA,
+  Bookmark,
+  BookOpen,
+  Check,
+  CheckCircle2,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FileText,
+  Layers,
+  Plus,
+  Search,
+  Sparkles,
+  Trash2,
+  X,
+  XCircle,
+} from 'lucide-react'
+import type {
+  ClauseRole,
+  ComplexSentenceItem,
+  DictWord,
+  DifficultyTier,
+  EnglishChapterId,
+  EnglishChapterMeta,
+  EnglishQuestion,
+  GrammarPointItem,
+} from '../types/learning'
+
+export type EnglishViewTab = 'practice' | 'sentences' | 'grammar' | 'vocabBook' | 'dictionary'
+
+export interface VocabBookEntry {
+  word: string
+  phonetic: string
+  pos: string
+  meaning: string
+  example?: string
+  mastered: boolean
+  addedAt: number
+}
+
+interface EnglishSubjectViewProps {
+  chapters: EnglishChapterMeta[]
+  questions: EnglishQuestion[]
+  dictionary: DictWord[]
+  sentences: ComplexSentenceItem[]
+  grammarPoints: GrammarPointItem[]
+  solvedIds: string[]
+  bookmarkedIds: string[]
+  vocabBook: VocabBookEntry[]
+  onToggleSolved: (id: string) => void
+  onToggleBookmark: (id: string) => void
+  onAddVocab: (entry: Omit<VocabBookEntry, 'mastered' | 'addedAt'>) => void
+  onRemoveVocab: (word: string) => void
+  onToggleVocabMastered: (word: string) => void
+}
+
+const ROLE_META: Record<ClauseRole, { label: string; cls: string }> = {
+  subject: { label: '主语', cls: 'bg-blue-100/90 text-blue-950 border-b-2 border-blue-500' },
+  verb: { label: '谓语', cls: 'bg-rose-100/90 text-rose-950 border-b-2 border-rose-500 font-bold' },
+  object: { label: '宾/表语', cls: 'bg-emerald-100/90 text-emerald-950 border-b-2 border-emerald-500' },
+  attributive: { label: '定语/定从', cls: 'bg-purple-100/85 text-purple-950 border-b-2 border-purple-500' },
+  adverbial: { label: '状语/状从', cls: 'bg-amber-100/90 text-amber-950 border-b-2 border-amber-500' },
+  nonfinite: { label: '非谓语', cls: 'bg-cyan-100/90 text-cyan-950 border-b-2 border-cyan-500' },
+  connector: { label: '连接词', cls: 'bg-slate-200/90 text-slate-900 font-semibold' },
+  plain: { label: '常规', cls: 'text-slate-800' },
+}
+
+const PAGE_SIZE = 12
+
+export const EnglishSubjectView: React.FC<EnglishSubjectViewProps> = ({
+  chapters,
+  questions,
+  dictionary,
+  sentences,
+  grammarPoints,
+  solvedIds,
+  bookmarkedIds,
+  vocabBook,
+  onToggleSolved,
+  onToggleBookmark,
+  onAddVocab,
+  onRemoveVocab,
+  onToggleVocabMastered,
+}) => {
+  const [activeTab, setActiveTab] = useState<EnglishViewTab>('practice')
+  const [chapterId, setChapterId] = useState<EnglishChapterId>(chapters[0]?.id || 'vocab')
+  const [tier, setTier] = useState<'全部' | DifficultyTier>('全部')
+  const [onlyBookmarked, setOnlyBookmarked] = useState(false)
+  const [page, setPage] = useState(1)
+
+  // 单题已选选项记录（会话内实时反馈）
+  const [selectedMap, setSelectedMap] = useState<Record<string, number>>({})
+  const [openExpMap, setOpenExpMap] = useState<Record<string, boolean>>({})
+
+  // 全局快捷查词栏与浮窗
+  const [quickQuery, setQuickQuery] = useState('')
+  const [lookupWord, setLookupWord] = useState<string | null>(null)
+
+  // 词典页筛选
+  const [dictLevel, setDictLevel] = useState<'全部' | DictWord['level']>('全部')
+  const [dictSearch, setDictSearch] = useState('')
+
+  // 语法页筛选
+  const [grammarCat, setGrammarCat] = useState('全部')
+
+  // 生词本模式
+  const [vocabMaskMeaning, setVocabMaskMeaning] = useState(false)
+  const [vocabFilter, setVocabFilter] = useState<'all' | 'unmastered'>('all')
+  const [customWord, setCustomWord] = useState('')
+  const [customMeaning, setCustomMeaning] = useState('')
+
+  const dictIndex = useMemo(() => {
+    const map = new Map<string, DictWord>()
+    for (const d of dictionary) {
+      map.set(d.word.toLowerCase(), d)
+    }
+    return map
+  }, [dictionary])
+
+  const findDictWord = (raw: string): DictWord | undefined => {
+    const cleaned = raw.trim().toLowerCase().replace(/[^a-z-\s]/g, '')
+    if (!cleaned) return undefined
+    if (dictIndex.has(cleaned)) return dictIndex.get(cleaned)
+    // 简单词形还原尝试（s/es/ed/ing）
+    for (const suf of ['ies', 'es', 's', 'ied', 'ed', 'ing']) {
+      if (cleaned.endsWith(suf) && cleaned.length > suf.length + 2) {
+        const stem = suf === 'ies' || suf === 'ied' ? cleaned.slice(0, -3) + 'y' : cleaned.slice(0, -suf.length)
+        if (dictIndex.has(stem)) return dictIndex.get(stem)
+        if (dictIndex.has(stem + 'e')) return dictIndex.get(stem + 'e')
+      }
+    }
+    return dictionary.find((d) => d.word.toLowerCase().includes(cleaned) || d.meaning.includes(raw.trim()))
+  }
+
+  const quickResults = useMemo(() => {
+    const q = quickQuery.trim().toLowerCase()
+    if (!q) return []
+    return dictionary
+      .filter((d) => d.word.toLowerCase().includes(q) || d.meaning.toLowerCase().includes(q))
+      .slice(0, 8)
+  }, [quickQuery, dictionary])
+
+  const inVocabBook = (w: string) => vocabBook.some((v) => v.word.toLowerCase() === w.toLowerCase())
+
+  const activeChapter = chapters.find((c) => c.id === chapterId) || chapters[0]
+
+  useEffect(() => {
+    setPage(1)
+  }, [chapterId, tier, onlyBookmarked])
+
+  const filteredQuestions = useMemo(() => {
+    return questions
+      .filter((q) => q.chapterId === chapterId)
+      .filter((q) => (tier === '全部' ? true : q.difficulty === tier))
+      .filter((q) => (onlyBookmarked ? bookmarkedIds.includes(q.id) : true))
+  }, [questions, chapterId, tier, onlyBookmarked, bookmarkedIds])
+
+  const totalPages = Math.max(1, Math.ceil(filteredQuestions.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
+  const pageQuestions = filteredQuestions.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
+
+  const grammarCategories = useMemo(
+    () => ['全部', ...Array.from(new Set(grammarPoints.map((g) => g.category)))],
+    [grammarPoints],
+  )
+
+  const filteredDict = useMemo(() => {
+    const kw = dictSearch.trim().toLowerCase()
+    return dictionary
+      .filter((d) => (dictLevel === '全部' ? true : d.level === dictLevel))
+      .filter((d) => (kw ? d.word.toLowerCase().includes(kw) || d.meaning.includes(kw) : true))
+  }, [dictionary, dictLevel, dictSearch])
+
+  const visibleVocab = useMemo(
+    () => (vocabFilter === 'unmastered' ? vocabBook.filter((v) => !v.mastered) : vocabBook),
+    [vocabBook, vocabFilter],
+  )
+
+  const lookupEntry = lookupWord ? findDictWord(lookupWord) : undefined
+
+  const handleAddCustomVocab = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!customWord.trim() || !customMeaning.trim()) return
+    onAddVocab({
+      word: customWord.trim(),
+      phonetic: '',
+      pos: '自定义',
+      meaning: customMeaning.trim(),
+    })
+    setCustomWord('')
+    setCustomMeaning('')
+  }
+
+  return (
+    <div className="space-y-5">
+      {/* 顶部英语主看板 + 全局快捷查词栏 */}
+      <section className="bg-gradient-to-br from-rose-700 via-rose-600 to-amber-700 text-white rounded-3xl p-5 sm:p-6 shadow-lg space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold bg-white/15 px-3 py-0.5 rounded-full text-rose-100">
+              大一上慢班期末 & 历年四级（CET-4）全题型冲刺
+            </div>
+            <h2 className="text-xl sm:text-2xl font-extrabold">大学英语 · 全题型刷题与语法词汇实验室</h2>
+            <p className="text-xs sm:text-sm text-rose-100/90">
+              6 大题型分章 · {questions.length} 道分级题库 · {dictionary.length}+ 离线词典 · {sentences.length} 句重难句解剖 · 个人生词本
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <div className="bg-white/15 rounded-2xl px-3.5 py-2 text-center">
+              <div className="text-[10px] text-rose-100">已刷题</div>
+              <div className="font-bold text-base">
+                {solvedIds.length}/{questions.length}
+              </div>
+            </div>
+            <div className="bg-white/15 rounded-2xl px-3.5 py-2 text-center">
+              <div className="text-[10px] text-rose-100">生词本</div>
+              <div className="font-bold text-base">{vocabBook.length} 词</div>
+            </div>
+          </div>
+        </div>
+
+        {/* 全局快捷查词框 */}
+        <div className="relative">
+          <div className="flex items-center gap-2 bg-white rounded-2xl px-3.5 py-2 text-slate-800 shadow-sm">
+            <Search className="w-4 h-4 text-rose-600 shrink-0" />
+            <input
+              type="text"
+              value={quickQuery}
+              onChange={(e) => setQuickQuery(e.target.value)}
+              placeholder="快捷查词：输入任意英文单词或中文释义（如 sustain / 维持 / inevitable）..."
+              className="flex-1 text-xs sm:text-sm bg-transparent focus:outline-none text-slate-900 placeholder:text-slate-400"
+            />
+            {quickQuery && (
+              <button onClick={() => setQuickQuery('')} className="text-slate-400 hover:text-slate-700">
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          {quickQuery.trim() && (
+            <div className="absolute left-0 right-0 top-full mt-2 bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-xl z-20 p-2 max-h-72 overflow-y-auto">
+              {quickResults.length > 0 ? (
+                <div className="divide-y divide-slate-100">
+                  {quickResults.map((d) => {
+                    const saved = inVocabBook(d.word)
+                    return (
+                      <div key={d.word} className="p-2.5 flex items-start justify-between gap-3 hover:bg-rose-50/40 rounded-xl">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-sm text-rose-700">{d.word}</span>
+                            <span className="font-mono text-xs text-slate-400">{d.phonetic}</span>
+                            <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">{d.pos}</span>
+                          </div>
+                          <div className="text-xs text-slate-700 mt-0.5">{d.meaning}</div>
+                          <div className="text-[11px] text-slate-500 mt-0.5 italic">{d.collocation}</div>
+                        </div>
+                        <button
+                          onClick={() =>
+                            saved
+                              ? onRemoveVocab(d.word)
+                              : onAddVocab({
+                                  word: d.word,
+                                  phonetic: d.phonetic,
+                                  pos: d.pos,
+                                  meaning: d.meaning,
+                                  example: d.example,
+                                })
+                          }
+                          className={`shrink-0 text-xs font-semibold px-2.5 py-1 rounded-lg border ${
+                            saved
+                              ? 'bg-emerald-600 text-white border-emerald-600'
+                              : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+                          }`}
+                        >
+                          {saved ? '已收录' : '+ 生词本'}
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : (
+                <div className="p-3 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
+                  <span>本地四级词典未匹配 “{quickQuery.trim()}”，可一键外部查询或加入生词本：</span>
+                  <div className="flex gap-2">
+                    <a
+                      href={`https://dictionary.cambridge.org/zhs/词典/英语-汉语-简体/${encodeURIComponent(quickQuery.trim())}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-[#1E3A8A] font-semibold"
+                    >
+                      剑桥词典 <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <a
+                      href={`https://dict.youdao.com/result?word=${encodeURIComponent(quickQuery.trim())}&lang=en`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 font-semibold"
+                    >
+                      有道查词 <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 五大功能导航 Tab */}
+      <nav className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar md:flex-wrap -mx-3.5 px-3.5 sm:mx-0 sm:px-0 py-0.5">
+        {([
+          { id: 'practice', label: `题型分章刷题 (${questions.length})`, icon: <FileText className="w-4 h-4" /> },
+          { id: 'sentences', label: `重难句解析 (${sentences.length})`, icon: <Layers className="w-4 h-4" /> },
+          { id: 'grammar', label: `句法语法积累 (${grammarPoints.length})`, icon: <BookOpen className="w-4 h-4" /> },
+          { id: 'vocabBook', label: `我的生词本 (${vocabBook.length})`, icon: <Bookmark className="w-4 h-4" /> },
+          { id: 'dictionary', label: `四级核心词库 (${dictionary.length})`, icon: <BookA className="w-4 h-4" /> },
+        ] as const).map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setActiveTab(t.id)}
+            className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 sm:py-2.5 rounded-2xl text-xs sm:text-sm font-semibold border transition ${
+              activeTab === t.id
+                ? 'bg-rose-600 text-white border-rose-600 shadow-md'
+                : 'bg-white text-slate-700 border-slate-200 hover:border-rose-300'
+            }`}
+          >
+            {t.icon}
+            {t.label}
+          </button>
+        ))}
+      </nav>
+
+      {/* ==================== 1. 题型分章刷题（6 章 × 220+ 题） ==================== */}
+      {activeTab === 'practice' && (
+        <div className="space-y-4">
+          {/* 6 大题型章节切换 */}
+          <div className="bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-sm space-y-3">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {chapters.map((ch) => {
+                const active = ch.id === chapterId
+                const chCount = questions.filter((q) => q.chapterId === ch.id).length
+                return (
+                  <button
+                    key={ch.id}
+                    onClick={() => setChapterId(ch.id)}
+                    className={`shrink-0 px-3 py-2 rounded-xl border text-left transition ${
+                      active
+                        ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    <div className="text-xs font-bold">
+                      {ch.code} · {ch.title}
+                    </div>
+                    <div className={`text-[10px] mt-0.5 ${active ? 'text-rose-100' : 'text-slate-400'}`}>
+                      {ch.examWeight} · {chCount} 题
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+
+            {/* 本章应试攻略 */}
+            <div className="bg-amber-50/70 border border-amber-200/70 rounded-xl p-3 text-xs text-amber-950 space-y-1">
+              <div className="font-bold text-amber-900">
+                {activeChapter.title} · 提分攻略（{activeChapter.subtitle}）
+              </div>
+              <ul className="list-disc list-inside space-y-0.5 text-slate-700">
+                {activeChapter.strategyTips.map((tip, i) => (
+                  <li key={i}>{tip}</li>
+                ))}
+              </ul>
+            </div>
+
+            {/* 难度筛选 */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex flex-wrap gap-1.5">
+                {(['全部', '基础夯实', '进阶强化', '压轴拔高'] as const).map((t) => (
+                  <button
+                    key={t}
+                    onClick={() => setTier(t)}
+                    className={`px-2.5 py-1 rounded-xl text-xs font-semibold border ${
+                      tier === t ? 'bg-rose-600 text-white border-rose-600' : 'bg-slate-50 text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setOnlyBookmarked((v) => !v)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold border ${
+                    onlyBookmarked ? 'bg-amber-50 text-amber-800 border-amber-300' : 'bg-white text-slate-600 border-slate-200'
+                  }`}
+                >
+                  <Bookmark className="w-3.5 h-3.5" /> 收藏错题
+                </button>
+                <span className="text-xs text-slate-500">共 {filteredQuestions.length} 题</span>
+              </div>
+            </div>
+          </div>
+
+          {/* 题目卡片列表 */}
+          <div className="space-y-4">
+            {pageQuestions.map((q) => {
+              const chosen = selectedMap[q.id]
+              const isObjective = Array.isArray(q.options) && q.options.length > 0 && q.correctIndex !== undefined
+              const answered = chosen !== undefined
+              const showExp = openExpMap[q.id] || answered
+              const solved = solvedIds.includes(q.id)
+              const bookmarked = bookmarkedIds.includes(q.id)
+
+              return (
+                <div
+                  key={q.id}
+                  className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-4 sm:p-6 space-y-3.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-lg bg-slate-900 text-white">
+                        #{String(q.number).padStart(3, '0')}
+                      </span>
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                        {q.type}
+                      </span>
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                        {q.difficulty}
+                      </span>
+                      <span className="text-[11px] text-slate-400">{q.source}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => onToggleBookmark(q.id)}
+                        className={`text-xs px-2.5 py-1 rounded-xl border inline-flex items-center gap-1 ${
+                          bookmarked ? 'bg-amber-50 text-amber-700 border-amber-300' : 'bg-white text-slate-500 border-slate-200'
+                        }`}
+                      >
+                        <Bookmark className={`w-3.5 h-3.5 ${bookmarked ? 'fill-amber-500' : ''}`} />
+                        {bookmarked ? '已收藏' : '收藏'}
+                      </button>
+                      <button
+                        onClick={() => onToggleSolved(q.id)}
+                        className={`text-xs px-2.5 py-1 rounded-xl border inline-flex items-center gap-1 font-semibold ${
+                          solved ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'
+                        }`}
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        {solved ? '已刷' : '打卡'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {q.passage && (
+                    <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                      {q.passage}
+                    </div>
+                  )}
+
+                  <div className="text-sm sm:text-base font-semibold text-slate-900 leading-relaxed whitespace-pre-line">
+                    {q.prompt}
+                  </div>
+
+                  {/* 客观题选项 */}
+                  {isObjective && q.options && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {q.options.map((opt, idx) => {
+                        let cls = 'border-slate-200 bg-white hover:border-rose-300 text-slate-800'
+                        if (answered) {
+                          if (idx === q.correctIndex) cls = 'border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold'
+                          else if (idx === chosen) cls = 'border-rose-400 bg-rose-50 text-rose-900'
+                          else cls = 'border-slate-200 bg-slate-50 text-slate-400'
+                        }
+                        return (
+                          <button
+                            key={idx}
+                            onClick={() => {
+                              setSelectedMap((m) => ({ ...m, [q.id]: idx }))
+                              if (!solved) onToggleSolved(q.id)
+                            }}
+                            className={`text-left px-3.5 py-2.5 rounded-xl border-2 text-xs sm:text-sm transition flex items-center gap-2.5 ${cls}`}
+                          >
+                            <span className="shrink-0 w-6 h-6 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center">
+                              {String.fromCharCode(65 + idx)}
+                            </span>
+                            <span>{opt}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+
+                  {/* 重点词点击即查即收藏 */}
+                  {q.keyWords.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      <span className="text-[11px] text-slate-400">点词速查：</span>
+                      {q.keyWords.map((w) => (
+                        <button
+                          key={w}
+                          onClick={() => setLookupWord(w)}
+                          className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition"
+                        >
+                          {w}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {!isObjective && (
+                    <div>
+                      <button
+                        onClick={() => setOpenExpMap((m) => ({ ...m, [q.id]: !m[q.id] }))}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100"
+                      >
+                        {showExp ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        {showExp ? '收起参考范文与解析' : '查看参考译文 / 范文与解析'}
+                      </button>
+                    </div>
+                  )}
+
+                  {showExp && (
+                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2 text-xs sm:text-sm">
+                      {isObjective && (
+                        <div className={`font-bold flex items-center gap-1.5 ${chosen === q.correctIndex ? 'text-emerald-700' : 'text-rose-700'}`}>
+                          {chosen === q.correctIndex ? (
+                            <>
+                              <CheckCircle2 className="w-4 h-4" /> 回答正确！
+                            </>
+                          ) : (
+                            <>
+                              <XCircle className="w-4 h-4" /> 正确答案：{String.fromCharCode(65 + (q.correctIndex ?? 0))}
+                            </>
+                          )}
+                        </div>
+                      )}
+                      <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl px-3.5 py-2.5 text-emerald-950 whitespace-pre-line">
+                        <span className="font-bold text-emerald-800">参考答案：</span>
+                        {q.referenceAnswer}
+                      </div>
+                      <div className="text-slate-700 leading-relaxed whitespace-pre-line">
+                        <span className="font-bold text-slate-900">详细解析：</span>
+                        {q.explanation}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+
+          {totalPages > 1 && (
+            <div className="flex items-center justify-center gap-2 pt-2">
+              <button
+                disabled={safePage <= 1}
+                onClick={() => {
+                  setPage((p) => Math.max(1, p - 1))
+                  window.scrollTo({ top: 0, behavior: 'smooth' })
+                }}
+                className="px-3.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold disabled:opacity-40"
+              >
+                上一页
+              </button>
+              <span className="text-xs font-semibold text-slate-600">
+                第 {safePage} / {totalPages} 页
+              </span>
+              <button
+                disabled={safePage >= totalPages}
+                onClick={() => {
+                  setPage((p) => Math.min(totalPages, p + 1))
+                  window.scrollTo({ top: 0, behavior: 'smooth' })
+                }}
+                className="px-3.5 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-semibold disabled:opacity-40"
+              >
+                下一页
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ==================== 2. 重难句色块解剖台 ==================== */}
+      {activeTab === 'sentences' && (
+        <div className="space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm space-y-2.5">
+            <h3 className="text-base font-bold text-slate-900">四级 & 慢班经典重难句可视化解剖（{sentences.length} 句）</h3>
+            <div className="flex flex-wrap gap-1.5 text-[11px]">
+              {(['subject', 'verb', 'object', 'attributive', 'adverbial', 'nonfinite'] as ClauseRole[]).map((role) => (
+                <span key={role} className={`px-2.5 py-0.5 rounded-md ${ROLE_META[role].cls}`}>
+                  {ROLE_META[role].label}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            {sentences.map((s, idx) => (
+              <div key={s.id} className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-4 sm:p-6 space-y-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-lg bg-rose-600 text-white">
+                      句 #{idx + 1}
+                    </span>
+                    <span className="text-xs text-slate-500">{s.source}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {s.grammarTags.map((tag) => (
+                      <span key={tag} className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 色块拆解句 */}
+                <div className="bg-[#FAF8F4] border border-slate-200/80 rounded-2xl p-4 leading-loose text-sm sm:text-base flex flex-wrap items-baseline gap-x-1.5 gap-y-2">
+                  {s.chunks.map((c, ci) => (
+                    <span key={ci} className={`px-1.5 py-0.5 rounded-md ${ROLE_META[c.role].cls}`}>
+                      {c.text}
+                      {c.label && (
+                        <sup className="ml-1 text-[10px] opacity-75 font-normal">[{c.label}]</sup>
+                      )}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="text-sm text-slate-800 bg-emerald-50/60 border border-emerald-200/80 rounded-xl px-4 py-2.5">
+                  <span className="font-bold text-emerald-800">精准译文：</span>
+                  {s.translation}
+                </div>
+
+                <div className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                  <span className="font-bold text-slate-900">结构解剖：</span>
+                  {s.analysis}
+                </div>
+
+                <div className="text-xs text-[#1E3A8A] bg-blue-50/60 border border-blue-100 rounded-xl px-3.5 py-2.5 flex items-start gap-2">
+                  <Sparkles className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-bold">写作仿写模板：</span>
+                    {s.imitationTip}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] text-slate-400">生词点查：</span>
+                  {s.keyWords.map((w) => (
+                    <button
+                      key={w}
+                      onClick={() => setLookupWord(w)}
+                      className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100"
+                    >
+                      {w}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ==================== 3. 句法语法积累 ==================== */}
+      {activeTab === 'grammar' && (
+        <div className="space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm flex flex-wrap gap-1.5">
+            {grammarCategories.map((cat) => (
+              <button
+                key={cat}
+                onClick={() => setGrammarCat(cat)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${
+                  grammarCat === cat ? 'bg-rose-600 text-white border-rose-600' : 'bg-slate-50 text-slate-700 border-slate-200'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {grammarPoints
+              .filter((g) => (grammarCat === '全部' ? true : g.category === grammarCat))
+              .map((g) => (
+                <div key={g.id} className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                      {g.category}
+                    </span>
+                  </div>
+                  <h4 className="text-base font-bold text-slate-900">{g.title}</h4>
+                  <div className="bg-slate-900 text-amber-300 font-mono text-xs sm:text-sm rounded-xl px-3.5 py-2.5 overflow-x-auto">
+                    {g.formula}
+                  </div>
+                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">{g.explanation}</p>
+                  <div className="space-y-1.5 text-xs">
+                    <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 text-emerald-950">
+                      <span className="font-bold text-emerald-700">✓ 正确例句：</span>
+                      {g.rightExample}
+                    </div>
+                    {g.wrongExample && (
+                      <div className="bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 text-rose-950">
+                        <span className="font-bold text-rose-700">✕ 常见错句：</span>
+                        {g.wrongExample}
+                      </div>
+                    )}
+                  </div>
+                  <div className="text-xs text-[#1E3A8A] bg-blue-50/70 rounded-xl px-3 py-2">
+                    <span className="font-bold">四级/期末提分点：</span>
+                    {g.cet4Tip}
+                  </div>
+                </div>
+              ))}
+          </div>
+        </div>
+      )}
+
+      {/* ==================== 4. 个人生词本 ==================== */}
+      {activeTab === 'vocabBook' && (
+        <div className="space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">我的生词本（本地永久保存）</h3>
+                <p className="text-xs text-slate-500">
+                  共收录 {vocabBook.length} 词，已掌握 {vocabBook.filter((v) => v.mastered).length} 词
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={() => setVocabMaskMeaning((v) => !v)}
+                  className={`inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-xl border ${
+                    vocabMaskMeaning ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]' : 'bg-white text-slate-700 border-slate-200'
+                  }`}
+                >
+                  {vocabMaskMeaning ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                  {vocabMaskMeaning ? '显示释义' : '遮盖中文自测'}
+                </button>
+                <button
+                  onClick={() => setVocabFilter((f) => (f === 'all' ? 'unmastered' : 'all'))}
+                  className="text-xs font-semibold px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700"
+                >
+                  {vocabFilter === 'all' ? '只看未掌握' : '显示全部'}
+                </button>
+              </div>
+            </div>
+
+            {/* 手动添加自定义生词 */}
+            <form onSubmit={handleAddCustomVocab} className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+              <input
+                type="text"
+                value={customWord}
+                onChange={(e) => setCustomWord(e.target.value)}
+                placeholder="输入新单词（如 resilient）"
+                className="sm:col-span-4 rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-rose-500"
+              />
+              <input
+                type="text"
+                value={customMeaning}
+                onChange={(e) => setCustomMeaning(e.target.value)}
+                placeholder="输入中文释义（如 adj. 有韧性的；适应力强的）"
+                className="sm:col-span-6 rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-rose-500"
+              />
+              <button
+                type="submit"
+                className="sm:col-span-2 inline-flex items-center justify-center gap-1 rounded-xl bg-rose-600 text-white text-xs font-bold py-2 px-3 hover:bg-rose-700"
+              >
+                <Plus className="w-4 h-4" /> 加入
+              </button>
+            </form>
+          </div>
+
+          {visibleVocab.length === 0 ? (
+            <div className="bg-white rounded-3xl border border-slate-200 p-10 text-center space-y-3">
+              <div className="text-sm font-bold text-slate-700">生词本暂时空空如也</div>
+              <p className="text-xs text-slate-500">你可以在刷题、长难句、顶部快捷查词框或「四级核心词库」中点击任意单词一键收录！</p>
+              <button
+                onClick={() => setActiveTab('dictionary')}
+                className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold"
+              >
+                去四级核心词库挑选生词
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {visibleVocab.map((item) => (
+                <div
+                  key={item.word}
+                  className={`bg-white rounded-2xl border p-4 flex items-start justify-between gap-3 ${
+                    item.mastered ? 'border-emerald-300 bg-emerald-50/20' : 'border-slate-200/90'
+                  }`}
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-base text-slate-900">{item.word}</span>
+                      {item.phonetic && <span className="font-mono text-xs text-slate-400">{item.phonetic}</span>}
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">{item.pos}</span>
+                    </div>
+                    <div
+                      className={`text-xs sm:text-sm ${
+                        vocabMaskMeaning ? 'blur-sm hover:blur-none select-none cursor-pointer transition' : 'text-slate-700'
+                      }`}
+                    >
+                      {item.meaning}
+                    </div>
+                    {item.example && <div className="text-[11px] text-slate-500 italic">{item.example}</div>}
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      onClick={() => onToggleVocabMastered(item.word)}
+                      title="标记掌握"
+                      className={`p-1.5 rounded-lg border ${
+                        item.mastered ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-500 border-slate-200'
+                      }`}
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={() => onRemoveVocab(item.word)}
+                      title="移除"
+                      className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:text-rose-600"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ==================== 5. 四级核心词库 ==================== */}
+      {activeTab === 'dictionary' && (
+        <div className="space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-1.5">
+              {(['全部', '四级核心', '慢班高频', '写作升级', '阅读同替'] as const).map((lv) => (
+                <button
+                  key={lv}
+                  onClick={() => setDictLevel(lv)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${
+                    dictLevel === lv ? 'bg-rose-600 text-white border-rose-600' : 'bg-slate-50 text-slate-700 border-slate-200'
+                  }`}
+                >
+                  {lv}
+                </button>
+              ))}
+            </div>
+            <input
+              type="text"
+              value={dictSearch}
+              onChange={(e) => setDictSearch(e.target.value)}
+              placeholder="过滤单词或中文..."
+              className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs w-full sm:w-56 focus:outline-none focus:border-rose-500"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {filteredDict.slice(0, 120).map((d) => {
+              const saved = inVocabBook(d.word)
+              return (
+                <div key={d.word} className="bg-white rounded-2xl border border-slate-200/90 p-4 flex flex-col justify-between gap-2.5">
+                  <div className="space-y-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="font-bold text-base text-slate-900">{d.word}</span>
+                        <span className="ml-2 font-mono text-[11px] text-slate-400">{d.phonetic}</span>
+                      </div>
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700">
+                        {d.level}
+                      </span>
+                    </div>
+                    <div className="text-xs font-semibold text-slate-700">
+                      <span className="text-slate-400 mr-1">{d.pos}</span>
+                      {d.meaning}
+                    </div>
+                    <div className="text-[11px] text-[#1E3A8A] bg-blue-50/50 rounded-lg px-2 py-1">
+                      搭配：{d.collocation}
+                    </div>
+                    <div className="text-[11px] text-slate-500 leading-relaxed">
+                      {d.example}
+                      <div className="text-slate-400">{d.exampleCn}</div>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() =>
+                      saved
+                        ? onRemoveVocab(d.word)
+                        : onAddVocab({
+                            word: d.word,
+                            phonetic: d.phonetic,
+                            pos: d.pos,
+                            meaning: d.meaning,
+                            example: d.example,
+                          })
+                    }
+                    className={`w-full py-1.5 rounded-xl text-xs font-semibold border transition ${
+                      saved
+                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+                    }`}
+                  >
+                    {saved ? '✓ 已在生词本' : '+ 加入生词本'}
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+          {filteredDict.length > 120 && (
+            <div className="text-center text-xs text-slate-500">
+              当前词库共匹配 {filteredDict.length} 词，已展示前 120 词；请用上方搜索框或分类精准定位。
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ==================== 全局点击查词弹窗 ==================== */}
+      {lookupWord && (
+        <div
+          onClick={() => setLookupWord(null)}
+          className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-3"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md p-5 space-y-3.5"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="text-xs font-bold text-rose-600">快捷查词卡片</div>
+                <h4 className="text-xl font-extrabold text-slate-900 mt-0.5">
+                  {lookupEntry ? lookupEntry.word : lookupWord}
+                </h4>
+                {lookupEntry && (
+                  <div className="text-xs text-slate-400 font-mono">
+                    {lookupEntry.phonetic} · {lookupEntry.pos} · {lookupEntry.level}
+                  </div>
+                )}
+              </div>
+              <button onClick={() => setLookupWord(null)} className="p-1.5 rounded-xl bg-slate-100 text-slate-600">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {lookupEntry ? (
+              <div className="space-y-2.5 text-sm">
+                <div className="font-semibold text-slate-800">{lookupEntry.meaning}</div>
+                <div className="bg-blue-50/70 rounded-xl px-3 py-2 text-xs text-[#1E3A8A]">
+                  <strong>高频搭配：</strong>
+                  {lookupEntry.collocation}
+                </div>
+                <div className="bg-slate-50 rounded-xl px-3 py-2 text-xs text-slate-700 leading-relaxed">
+                  <div>{lookupEntry.example}</div>
+                  <div className="text-slate-500 mt-0.5">{lookupEntry.exampleCn}</div>
+                </div>
+                <button
+                  onClick={() =>
+                    inVocabBook(lookupEntry.word)
+                      ? onRemoveVocab(lookupEntry.word)
+                      : onAddVocab({
+                          word: lookupEntry.word,
+                          phonetic: lookupEntry.phonetic,
+                          pos: lookupEntry.pos,
+                          meaning: lookupEntry.meaning,
+                          example: lookupEntry.example,
+                        })
+                  }
+                  className={`w-full py-2.5 rounded-xl text-xs font-bold ${
+                    inVocabBook(lookupEntry.word)
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-rose-600 text-white hover:bg-rose-700'
+                  }`}
+                >
+                  {inVocabBook(lookupEntry.word) ? '✓ 已收录到我的生词本（点击移除）' : '+ 一键加入我的生词本'}
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3 text-xs text-slate-600">
+                <p>离线词典未直接命中 “{lookupWord}”，可一键打开在线词典查看完整例句：</p>
+                <div className="flex gap-2">
+                  <a
+                    href={`https://dictionary.cambridge.org/zhs/词典/英语-汉语-简体/${encodeURIComponent(lookupWord)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex-1 text-center py-2 rounded-xl bg-blue-50 text-[#1E3A8A] font-bold"
+                  >
+                    剑桥词典 ↗
+                  </a>
+                  <a
+                    href={`https://dict.youdao.com/result?word=${encodeURIComponent(lookupWord)}&lang=en`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex-1 text-center py-2 rounded-xl bg-rose-50 text-rose-700 font-bold"
+                  >
+                    有道词典 ↗
+                  </a>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

@@ -1,14 +1,15 @@
 export interface SubjectInfo {
-  id: string
+  id: 'python' | 'english' | 'calculus' | 'xigai' | 'military' | 'linalg'
   name: string
   shortName: string
   subtitle: string
   textbook: string
-  status: 'ready' | 'coming'
-  accent: 'blue' | 'indigo' | 'emerald' | 'amber' | 'rose'
+  status: 'ready' | 'plan'
+  accent: 'blue' | 'indigo' | 'emerald' | 'amber' | 'rose' | 'slate'
   formulaTex?: string
   codeBadge?: string
   defaultExamDate: string
+  examTime: string
   modules: string[]
 }
 
@@ -19,73 +20,92 @@ export interface StudyTask {
   done: boolean
 }
 
+// 严格按真实考试时间顺序排列：仅保留需要考的 6 门学科
 export const SUBJECTS_LIST: SubjectInfo[] = [
   {
-    id: 'calculus',
-    name: '高等数学 B（上）',
-    shortName: '高数 B 上',
-    subtitle: '第 1 章「极限与连续」已上线：交互可视化 + 闯关 + 18 道武大历年真题',
-    textbook: '齐民友·第二版（上册）',
-    status: 'ready',
-    accent: 'blue',
-    formulaTex: '\\lim_{x \\to 0} \\frac{\\sin x}{x} = 1,\\quad \\lim_{n \\to \\infty}\\left(1+\\frac{1}{n}\\right)^n = e',
-    defaultExamDate: '2027-01-08',
-    modules: ['视觉探索馆', '必备知识点', '6 大解题技巧', '20 张速记闪卡', '4 关闯关', '18 道分级真题'],
-  },
-  {
-    id: 'linalg',
-    name: '线性代数 A',
-    shortName: '线代 A',
-    subtitle: '行列式计算、矩阵初等变换、向量组线性相关性与特征值对角化',
-    textbook: '大一上期末重点科目',
-    status: 'coming',
-    accent: 'indigo',
-    formulaTex: '|A - \\lambda E| = 0, \\qquad P^{-1}AP = \\Lambda',
-    defaultExamDate: '2027-01-11',
-    modules: ['矩阵变换可视化', '行列式降阶技巧', '线性方程组解结构', '历年真题精选'],
-  },
-  {
-    id: 'prob',
-    name: '概率论 A',
-    shortName: '概率论 A',
-    subtitle: '条件概率与贝叶斯、常见分布图谱、数字特征与中心极限定理',
-    textbook: '大一上期末重点科目',
-    status: 'coming',
-    accent: 'emerald',
-    formulaTex: 'P(A\\mid B) = \\frac{P(B\\mid A)P(A)}{P(B)}, \\quad X \\sim N(\\mu, \\sigma^2)',
-    defaultExamDate: '2027-01-13',
-    modules: ['分布密度动态图', '贝叶斯树状直观', '期望方差速查表', '高频计算题库'],
-  },
-  {
-    id: 'clang',
-    name: 'C 语言程序设计',
-    shortName: 'C 语言',
-    subtitle: '指针与数组内存模型、函数递归、结构体链表与常见代码改错',
-    textbook: '大一上期末上机/笔试',
-    status: 'coming',
+    id: 'python',
+    name: 'Python 程序设计',
+    shortName: 'Python',
+    subtitle: '数据结构、函数递归、文件读写与上机编程题冲刺（首场考试）',
+    textbook: '2026.12.26 08:30 开考',
+    status: 'plan',
     accent: 'amber',
-    codeBadge: 'int *p = &a[0];  // 指针与内存可视化',
-    defaultExamDate: '2027-01-06',
-    modules: ['指针内存动态图', '运算符优先级速记', '递归调用栈演示', '期末读程与编程题'],
+    codeBadge: 'def review(plan): return [x for x in plan if x.mastered]',
+    defaultExamDate: '2026-12-26',
+    examTime: '08:30',
+    modules: ['考试倒计时追踪', '任务清单打卡', '番茄专注计时'],
   },
   {
     id: 'english',
     name: '大学英语（大一上）',
     shortName: '大学英语',
-    subtitle: '核心高频词闪卡、长难句拆分、听力精练与期末作文万能框架',
-    textbook: '大一上英语期末',
-    status: 'coming',
+    subtitle: '慢班期末 + 历年四级全 6 大题型：220+ 题库、快捷查词、生词本、长难句解剖与句法积累',
+    textbook: '大一上慢班期末 & 四级真题',
+    status: 'ready',
     accent: 'rose',
-    codeBadge: 'Vocab · Reading · Translation · Writing',
-    defaultExamDate: '2027-01-05',
-    modules: ['高频词 3D 闪卡', '翻译热点词库', '作文高分模板', '真题模拟自测'],
+    codeBadge: '6 大题型章节 · 350+ 离线词典 · 220+ 精选训练题',
+    defaultExamDate: '2027-01-04',
+    examTime: '08:30',
+    modules: ['6 大题型分章', '快捷查词/生词本', '长难句色块解剖', '句法语法积累', '220+ 分级题库'],
+  },
+  {
+    id: 'calculus',
+    name: '高等数学 B（上）',
+    shortName: '高数 B 上',
+    subtitle: '齐民友第二版全 7 章完整上线：每章交互式可视化实验室 + 闯关 + 220+ 武大真题/习题',
+    textbook: '齐民友·第二版（上册）全 7 章',
+    status: 'ready',
+    accent: 'blue',
+    formulaTex: '\\int_a^b f(x)\\,\\mathrm{d}x = F(b) - F(a), \\quad \\lim_{x\\to 0}\\frac{\\sin x}{x} = 1',
+    defaultExamDate: '2027-01-06',
+    examTime: '14:30',
+    modules: ['全 7 章视觉实验', '必备知识地图', '高频解题技巧', '速记闪卡', '章节闯关', '220+ 真题库'],
+  },
+  {
+    id: 'xigai',
+    name: '习近平新时代中国特色社会主义思想概论',
+    shortName: '习概',
+    subtitle: '核心专题框架背诵、高频论述题关键词梳理与考前速记打卡',
+    textbook: '2027.01.08 08:30 开考',
+    status: 'plan',
+    accent: 'slate',
+    codeBadge: '核心专题背诵 · 关键词脉络 · 论述题框架',
+    defaultExamDate: '2027-01-08',
+    examTime: '08:30',
+    modules: ['考试倒计时追踪', '任务清单打卡', '番茄专注计时'],
+  },
+  {
+    id: 'military',
+    name: '军事理论',
+    shortName: '军理',
+    subtitle: '国防法规、军事思想、现代战争与高技术武器核心考点速记',
+    textbook: '2027.01.11 08:30 开考',
+    status: 'plan',
+    accent: 'emerald',
+    codeBadge: '国防知识 · 军事思想 · 战略格局速记',
+    defaultExamDate: '2027-01-11',
+    examTime: '08:30',
+    modules: ['考试倒计时追踪', '任务清单打卡', '番茄专注计时'],
+  },
+  {
+    id: 'linalg',
+    name: '线性代数 A',
+    shortName: '线代 A',
+    subtitle: '胡新启·杨志坚教材全 5 章完整上线：矩阵变换/特征值可视化 + 210+ 武大历年真题',
+    textbook: '胡新启·杨志坚 全 5 章',
+    status: 'ready',
+    accent: 'indigo',
+    formulaTex: '|A - \\lambda E| = 0, \\qquad P^{-1}AP = \\Lambda, \\qquad r(A) + n - r(A) = n',
+    defaultExamDate: '2027-01-13',
+    examTime: '14:30',
+    modules: ['全 5 章几何视觉实验', '矩阵/向量知识图谱', '解题必杀技', '速记闪卡', '章节闯关', '210+ 真题库'],
   },
 ]
 
 export const DEFAULT_STUDY_TASKS: StudyTask[] = [
-  { id: 't-1', title: '体验高数 1.2–1.3 节 ε-δ 与夹逼准则交互实验', subject: '高数 B 上', done: false },
-  { id: 't-2', title: '背熟期末必背 12 条等价无穷小黄金速查表', subject: '高数 B 上', done: false },
-  { id: 't-3', title: '通关高数第 1 章「概念迷雾谷」与「未定式熔炉」', subject: '高数 B 上', done: false },
-  { id: 't-4', title: '独立刷完真题刷题馆「基础夯实」6 道武大原题', subject: '高数 B 上', done: false },
-  { id: 't-5', title: '整理线代 A 与 C 语言重点错题清单', subject: '综合计划', done: false },
+  { id: 't-1', title: '冲刺 12.26 首考：完成 Python 函数、字典与文件读写刷题', subject: 'Python', done: false },
+  { id: 't-2', title: '英语：用快捷查词背完 30 个四级高频词并精读 3 个长难句', subject: '大学英语', done: false },
+  { id: 't-3', title: '高数：玩转第 3 章中值定理与泰勒展开交互实验室，刷 15 道真题', subject: '高数 B 上', done: false },
+  { id: 't-4', title: '线代：掌握第 2 章伴随矩阵与初等变换，刷完行列式基础题', subject: '线代 A', done: false },
+  { id: 't-5', title: '习概 & 军理：整理核心概念速记提纲，每日早晚各背 20 分钟', subject: '习概', done: false },
 ]
