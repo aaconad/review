@@ -13,9 +13,11 @@ $proxySettings = Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\Curren
 if ($proxySettings.ProxyEnable -eq 1 -and $proxySettings.ProxyServer) {
     $proxyUrl = if ($proxySettings.ProxyServer -match '^https?://') { $proxySettings.ProxyServer } else { "http://$($proxySettings.ProxyServer)" }
     Write-Host "检测到系统代理：$proxyUrl" -ForegroundColor Yellow
-    git -c "http.proxy=$proxyUrl" -c "https.proxy=$proxyUrl" push -u origin main
+    $env:HTTP_PROXY = $proxyUrl
+    $env:HTTPS_PROXY = $proxyUrl
+    git -c http.sslBackend=openssl -c http.version=HTTP/1.1 -c "http.proxy=$proxyUrl" -c "https.proxy=$proxyUrl" push -u origin main
 } else {
-    git push -u origin main
+    git -c http.sslBackend=openssl -c http.version=HTTP/1.1 push -u origin main
 }
 
 if ($LASTEXITCODE -eq 0) {
