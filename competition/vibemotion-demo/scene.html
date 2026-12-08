@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>LuojiaViz · Vibe Motion Engine</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background: #07122E;
+      font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+      color: #ffffff;
+      -webkit-font-smoothing: antialiased;
+    }
+    #stage {
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background: radial-gradient(circle at 22% 20%, #1E3A8A 0%, #0D1E4C 48%, #060D22 100%);
+    }
+    /* 动态透视数学网格 */
+    #bg-grid {
+      position: absolute;
+      inset: -120px;
+      background-image:
+        linear-gradient(rgba(147, 197, 253, 0.075) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(147, 197, 253, 0.075) 1px, transparent 1px);
+      background-size: 64px 64px;
+      pointer-events: none;
+    }
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    .scene {
+      position: absolute;
+      inset: 0;
+      width: 1920px;
+      height: 1080px;
+      display: none;
+      will-change: transform, opacity;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 28px;
+      border-radius: 999px;
+      background: rgba(15, 29, 72, 0.78);
+      border: 1.5px solid rgba(251, 191, 36, 0.55);
+      color: #FDE68A;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.25);
+    }
+    .glass-card {
+      background: rgba(15, 28, 68, 0.72);
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      border-radius: 28px;
+      box-shadow: 0 24px 60px rgba(2, 6, 23, 0.45);
+    }
+    .browser-frame {
+      border-radius: 22px;
+      overflow: hidden;
+      background: #0F172A;
+      border: 2px solid rgba(148, 163, 184, 0.35);
+      box-shadow: 0 38px 90px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(255,255,255,0.08) inset;
+    }
+    .browser-bar {
+      height: 36px;
+      background: linear-gradient(90deg, #1E293B, #0F172A);
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      gap: 9px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .dot { width: 11px; height: 11px; border-radius: 50%; }
+    .url-bar {
+      margin-left: 16px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 8px;
+      padding: 4px 16px;
+      font-size: 13px;
+      color: #94A3B8;
+      font-family: Consolas, monospace;
+    }
+    .browser-frame img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .phone-frame {
+      width: 390px;
+      border-radius: 46px;
+      padding: 14px;
+      background: linear-gradient(145deg, #334155, #0F172A);
+      border: 2.5px solid rgba(255,255,255,0.22);
+      box-shadow: 0 42px 95px rgba(0,0,0,0.65);
+    }
+    .phone-inner {
+      border-radius: 34px;
+      overflow: hidden;
+      background: #FAF8F4;
+      position: relative;
+      padding-top: 26px;
+    }
+    .phone-notch {
+      position: absolute;
+      top: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 96px;
+      height: 16px;
+      border-radius: 999px;
+      background: #0F172A;
+      z-index: 5;
+    }
+    .phone-inner img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .tag-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 22px;
+      border-radius: 14px;
+      font-size: 20px;
+      font-weight: 700;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.3);
+    }
+    /* 底部常驻极简时间进度条与水印 */
+    #hud-bar {
+      position: absolute;
+      left: 64px;
+      right: 64px;
+      bottom: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 16px;
+      color: rgba(203, 213, 225, 0.72);
+      z-index: 50;
+    }
+    #progress-track {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 5px;
+      width: 1920px;
+      background: rgba(255,255,255,0.08);
+      z-index: 60;
+    }
+    #progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #3B82F6, #F59E0B, #34D399);
+    }
+  </style>
+</head>
+<body>
+<div id="stage">
+  <div id="bg-grid"></div>
+  <div id="orb1" class="orb" style="width:920px;height:920px;background:radial-gradient(circle, rgba(37,99,235,0.42) 0%, rgba(37,99,235,0) 70%);left:-200px;top:-220px;"></div>
+  <div id="orb2" class="orb" style="width:860px;height:860px;background:radial-gradient(circle, rgba(245,158,11,0.28) 0%, rgba(245,158,11,0) 70%);right:-220px;bottom:-220px;"></div>
+
+  <!-- ================= SCENE 1: Kinetic Typography 电影感开场 (0-180f) ================= -->
+  <div id="scene1" class="scene">
+    <!-- 实时绘制数学泰勒逼近曲线 SVG -->
+    <svg id="s1-svg" viewBox="0 0 1920 1080" style="position:absolute;inset:0;width:1920px;height:1080px;opacity:0.35;">
+      <defs>
+        <linearGradient id="sinGrad" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#60A5FA"/>
+          <stop offset="50%" stop-color="#FBBF24"/>
+          <stop offset="100%" stop-color="#34D399"/>
+        </linearGradient>
+      </defs>
+      <path id="s1-sin-path" fill="none" stroke="url(#sinGrad)" stroke-width="4" stroke-linecap="round"/>
+      <path id="s1-taylor-path" fill="none" stroke="#F87171" stroke-width="3" stroke-dasharray="14 10" stroke-linecap="round"/>
+    </svg>
+
+    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 120px;">
+      <div id="s1-badge" class="pill" style="margin-bottom:36px;">
+        <span style="color:#F59E0B;">★</span> 武汉大学数智马拉松参赛作品 · VIBE MOTION 演示
+      </div>
+      <div id="s1-title" style="font-size:112px;font-weight:900;letter-spacing:-2px;line-height:1.12;background:linear-gradient(120deg,#FFFFFF 25%,#BFDBFE 65%,#FDE68A 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">
+        珞珈智绘 · LuojiaViz
+      </div>
+      <div id="s1-sub" style="margin-top:28px;font-size:38px;font-weight:700;color:#FCD34D;letter-spacing:2px;">
+        数智赋能 · 多学科交互式可视化期末复习平台
+      </div>
+      <div id="s1-desc" style="margin-top:34px;font-size:25px;color:#CBD5E1;max-width:1180px;line-height:1.6;">
+        把高数微积分、线性代数、Python 算法、大学英语与思政军理融入同一座交互式视觉总控台
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= SCENE 2: 痛点冲击 + 参数化数字 Ticker (180-375f) ================= -->
+  <div id="scene2" class="scene">
+    <div style="position:absolute;left:100px;right:100px;top:92px;">
+      <div id="s2-header" style="text-align:center;">
+        <div class="pill" style="margin-bottom:20px;">01 · 痛点破局与核心规模</div>
+        <div style="font-size:58px;font-weight:900;">告别“死记硬背与纯文本公式”，让复习进入可视化时代</div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:42px;margin-top:46px;">
+        <div id="s2-left" class="glass-card" style="padding:38px 44px;border-color:rgba(244,63,94,0.45);background:rgba(136,19,55,0.18);">
+          <div style="font-size:30px;font-weight:800;color:#FDA4AF;margin-bottom:22px;">✕ 传统期末复习痛点</div>
+          <div style="font-size:23px;color:#E2E8F0;line-height:1.85;">
+            • 数学定理抽象静态，公式充斥 <code style="background:rgba(0,0,0,0.4);padding:2px 10px;border-radius:6px;color:#FCA5A5;">1/2, sqrt(x)</code><br/>
+            • Python 排序、递归与二叉树全靠脑补推演<br/>
+            • 六门考试散落不同 PDF 与 App，碎片时间难利用
+          </div>
+        </div>
+        <div id="s2-right" class="glass-card" style="padding:38px 44px;border-color:rgba(52,211,153,0.55);background:rgba(6,78,59,0.22);">
+          <div style="font-size:30px;font-weight:800;color:#6EE7B7;margin-bottom:22px;">✓ 珞珈智绘 · LuojiaViz 解法</div>
+          <div style="font-size:23px;color:#F8FAFC;line-height:1.85;">
+            • <strong>18 大参数化 SVG 实验室</strong>，拖动滑块亲眼见证规律<br/>
+            • <strong>印刷级 KaTeX + 代码高亮</strong>，零模糊零错位排版<br/>
+            • <strong>学—练—测—评闭环</strong>，桌面与 390px 手机端零部署同步
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 个弹簧滚动数字卡 -->
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:28px;margin-top:44px;">
+        <div id="s2-kpi0" class="glass-card" style="padding:32px;text-align:center;border-top:5px solid #F59E0B;">
+          <div id="kpi-num-0" style="font-size:66px;font-weight:900;color:#FCD34D;font-family:Consolas,monospace;">0</div>
+          <div style="font-size:22px;color:#CBD5E1;margin-top:8px;font-weight:600;">门期末必考全覆盖</div>
+        </div>
+        <div id="s2-kpi1" class="glass-card" style="padding:32px;text-align:center;border-top:5px solid #3B82F6;">
+          <div id="kpi-num-1" style="font-size:66px;font-weight:900;color:#93C5FD;font-family:Consolas,monospace;">0</div>
+          <div style="font-size:22px;color:#CBD5E1;margin-top:8px;font-weight:600;">大交互可视化实验室</div>
+        </div>
+        <div id="s2-kpi2" class="glass-card" style="padding:32px;text-align:center;border-top:5px solid #10B981;">
+          <div id="kpi-num-2" style="font-size:66px;font-weight:900;color:#6EE7B7;font-family:Consolas,monospace;">0</div>
+          <div style="font-size:22px;color:#CBD5E1;margin-top:8px;font-weight:600;">道分级题库 + 闯关题</div>
+        </div>
+        <div id="s2-kpi3" class="glass-card" style="padding:32px;text-align:center;border-top:5px solid #F43F5E;">
+          <div id="kpi-num-3" style="font-size:66px;font-weight:900;color:#FDA4AF;font-family:Consolas,monospace;">0</div>
+          <div style="font-size:22px;color:#CBD5E1;margin-top:8px;font-weight:600;">词离线词典与生词本</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= SCENE 3: 总控台全景 + 高数/线代几何实验室 (375-630f) ================= -->
+  <div id="scene3" class="scene">
+    <div id="s3-title-wrap" style="position:absolute;left:96px;top:64px;z-index:10;">
+      <div class="pill" style="margin-bottom:14px;">02 · 总控台全景与数理可视化实验室</div>
+      <div style="font-size:50px;font-weight:900;">高数全 7 章 × 线代全 5 章 · 让定理动态可见</div>
+    </div>
+
+    <!-- 主视口：3D 透视切换 Home -> Calculus + Linalg -->
+    <div id="s3-home-wrap" style="position:absolute;left:210px;top:215px;width:1500px;perspective:1800px;">
+      <div id="s3-home-card" class="browser-frame">
+        <div class="browser-bar">
+          <span class="dot" style="background:#EF4444;"></span>
+          <span class="dot" style="background:#F59E0B;"></span>
+          <span class="dot" style="background:#10B981;"></span>
+          <div class="url-bar">https://aaconad.github.io/review/#/</div>
+        </div>
+        <img src="../assets/01_home_desktop.png" alt="Home" />
+      </div>
+    </div>
+
+    <!-- 高数 + 线代双星滑入 -->
+    <div id="s3-calc-wrap" style="position:absolute;left:86px;top:232px;width:855px;">
+      <div class="browser-frame">
+        <div class="browser-bar">
+          <span class="dot" style="background:#EF4444;"></span><span class="dot" style="background:#F59E0B;"></span><span class="dot" style="background:#10B981;"></span>
+          <div class="url-bar">高数 B 上 · 第 3 章 泰勒展开逼近实验室</div>
+        </div>
+        <img src="../assets/02b_calculus_taylor.png" alt="Calculus" />
+      </div>
+      <div class="tag-chip" style="margin-top:18px;background:#1E3A8A;border:1px solid #60A5FA;color:#DBEAFE;">
+        ✦ 齐民友第二版全 7 章 · 218 真题 + 88 闯关 · 规范 KaTeX
+      </div>
+    </div>
+
+    <div id="s3-linalg-wrap" style="position:absolute;right:86px;top:232px;width:855px;">
+      <div class="browser-frame">
+        <div class="browser-bar">
+          <span class="dot" style="background:#EF4444;"></span><span class="dot" style="background:#F59E0B;"></span><span class="dot" style="background:#10B981;"></span>
+          <div class="url-bar">线性代数 A · 第 2 章 矩阵空间变换实验室</div>
+        </div>
+        <img src="../assets/03_linalg_lab.png" alt="Linalg" />
+      </div>
+      <div class="tag-chip" style="margin-top:18px;background:#3730A3;border:1px solid #818CF8;color:#E0E7FF;">
+        ✦ 胡新启全 5 章 · 216 真题 + 60 闯关 · 矩阵扭曲实时插值
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= SCENE 4: Python 算法沙盒 + 大学英语长难句 (630-885f) ================= -->
+  <div id="scene4" class="scene">
+    <div id="s4-header" style="position:absolute;left:96px;top:64px;">
+      <div class="pill" style="margin-bottom:14px;">03 · 算法沙盒与英语语法生态</div>
+      <div style="font-size:50px;font-weight:900;">Python 动态排序沙盒 × 四级长难句五彩解剖</div>
+    </div>
+
+    <div id="s4-py" style="position:absolute;left:86px;top:232px;width:855px;">
+      <div class="browser-frame">
+        <div class="browser-bar">
+          <span class="dot" style="background:#EF4444;"></span><span class="dot" style="background:#F59E0B;"></span><span class="dot" style="background:#10B981;"></span>
+          <div class="url-bar">Python 数据结构 · 第 6 章 排序单步动画实验室</div>
+        </div>
+        <img src="../assets/04_python_lab.png" alt="Python" />
+      </div>
+      <div class="tag-chip" style="margin-top:18px;background:#B45309;border:1px solid #FBBF24;color:#FEF3C7;">
+        ✦ 12.26 首考冲刺 · 6 章数据结构交互 + 284 读程算法题
+      </div>
+    </div>
+
+    <div id="s4-en" style="position:absolute;right:86px;top:232px;width:855px;">
+      <div class="browser-frame">
+        <div class="browser-bar">
+          <span class="dot" style="background:#EF4444;"></span><span class="dot" style="background:#F59E0B;"></span><span class="dot" style="background:#10B981;"></span>
+          <div class="url-bar">大学英语 · 24 句重难句色块解析 & 快捷查词生词本</div>
+        </div>
+        <img src="../assets/05_english_sentences.png" alt="English" />
+      </div>
+      <div class="tag-chip" style="margin-top:18px;background:#9F1239;border:1px solid #FB7185;color:#FFE4E6;">
+        ✦ 6 大题型 222 题 · 397 词离线词典 · 写作仿写模板
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= SCENE 5: 习概军理交互挖空 + 390px 移动端同框 (885-1095f) ================= -->
+  <div id="scene5" class="scene">
+    <div id="s5-header" style="position:absolute;left:96px;top:64px;">
+      <div class="pill" style="margin-bottom:14px;">04 · 思政军理挖空速记 & 手机端无缝同步</div>
+      <div style="font-size:50px;font-weight:900;">关键词一键遮黑主动回忆 × 390px 移动原生体验</div>
+    </div>
+
+    <!-- 左侧习概挖空大屏 -->
+    <div id="s5-xigai" style="position:absolute;left:96px;top:222px;width:1040px;">
+      <div class="browser-frame">
+        <div class="browser-bar">
+          <span class="dot" style="background:#EF4444;"></span><span class="dot" style="background:#F59E0B;"></span><span class="dot" style="background:#10B981;"></span>
+          <div class="url-bar">习概 & 军理 · 关键词挖空背诵模式（点击逐个揭示）</div>
+        </div>
+        <img src="../assets/06_xigai_cloze.png" alt="Xigai" />
+      </div>
+      <div style="display:flex;gap:18px;margin-top:18px;">
+        <div class="tag-chip" style="background:#991B1B;border:1px solid #FCA5A5;color:#FEE2E2;">
+          ✦ 习概 6 大专题 + 论述采分框架
+        </div>
+        <div class="tag-chip" style="background:#065F46;border:1px solid #6EE7B7;color:#D1FAE5;">
+          ✦ 军事理论 4 大模块 + 3D 闪卡自测
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧精致手机实景框 -->
+    <div id="s5-phone" style="position:absolute;right:155px;top:165px;">
+      <div class="phone-frame">
+        <div class="phone-inner">
+          <div class="phone-notch"></div>
+          <img src="../assets/08_mobile_home.png" alt="Mobile" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= SCENE 6: 震撼结尾 CTA (1095-1260f) ================= -->
+  <div id="scene6" class="scene">
+    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
+      <div id="s6-badge" class="pill" style="margin-bottom:32px;">★ 武汉大学数智马拉松参赛作品</div>
+      <div id="s6-title" style="font-size:108px;font-weight:900;background:linear-gradient(120deg,#FFFFFF 30%,#FDE68A 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">
+        珞珈智绘 · LuojiaViz
+      </div>
+      <div id="s6-slogan" style="margin-top:24px;font-size:38px;font-weight:700;color:#BFDBFE;letter-spacing:2px;">
+        让抽象的知识看得见，让期末的冲刺有节奏
+      </div>
+      <div id="s6-url" style="margin-top:52px;padding:24px 58px;border-radius:999px;background:#FFFFFF;color:#1E3A8A;font-size:36px;font-weight:900;font-family:Consolas,monospace;border:4px solid #F59E0B;box-shadow:0 0 60px rgba(245,158,11,0.45);">
+        https://aaconad.github.io/review/
+      </div>
+      <div id="s6-footer" style="margin-top:42px;font-size:24px;color:#93C5FD;">
+        零后端纯前端部署 · 开源可扩展 · 欢迎评委老师现场访问体验
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部 HUD 与进度条 -->
+  <div id="hud-bar">
+    <span>珞珈智绘 · LuojiaViz  |  武汉大学数智马拉松</span>
+    <span id="hud-scene" style="font-family:Consolas,monospace;">SCENE 01 / 06</span>
+  </div>
+  <div id="progress-track"><div id="progress-fill"></div></div>
+</div>
+
+<script>
+  // =========================================================================
+  // Vibe Motion (Remotion Paradigm) 数学弹簧与时间轴插值核心引擎
+  // =========================================================================
+  const FPS = 30;
+  const TOTAL_FRAMES = 1260; // 42 秒 @ 30fps
+
+  function clamp(v, min, max) {
+    return Math.min(max, Math.max(min, v));
+  }
+
+  function interpolate(frame, [inStart, inEnd], [outStart, outEnd], easeFn) {
+    const t = clamp((frame - inStart) / (inEnd - inStart), 0, 1);
+    const e = easeFn ? easeFn(t) : t;
+    return outStart + (outEnd - outStart) * e;
+  }
+
+  const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+  const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+  /** Remotion 风格阻尼谐振弹簧 physics spring(frame, fps, config) */
+  function spring(frame, { damping = 14, stiffness = 120, mass = 1 } = {}) {
+    if (frame <= 0) return 0;
+    const t = frame / FPS;
+    const w0 = Math.sqrt(stiffness / mass);
+    const zeta = damping / (2 * Math.sqrt(stiffness * mass));
+    let val;
+    if (zeta < 1) {
+      const wd = w0 * Math.sqrt(1 - zeta * zeta);
+      val = 1 - Math.exp(-zeta * w0 * t) * (Math.cos(wd * t) + (zeta * w0 / wd) * Math.sin(wd * t));
+    } else {
+      val = 1 - Math.exp(-w0 * t) * (1 + w0 * t);
+    }
+    return clamp(val, 0, 1.15);
+  }
+
+  // 生成开场动态 sin(x) 与 3 阶/5 阶泰勒多项式曲线路径
+  function buildMathCurves(progress) {
+    const W = 1920, H = 1080, cy = 580, amp = 210;
+    let dSin = "";
+    let dTay = "";
+    const maxX = Math.floor(W * progress);
+    for (let px = 0; px <= maxX; px += 12) {
+      const x = ((px - W / 2) / (W / 2)) * 3.4; // -3.4 ~ 3.4 rad
+      const ySin = cy - Math.sin(x) * amp;
+      const taylor5 = x - (x ** 3) / 6 + (x ** 5) / 120;
+      const yTay = cy - clamp(taylor5, -2.1, 2.1) * amp;
+      dSin += (px === 0 ? `M ${px} ${ySin.toFixed(1)}` : ` L ${px} ${ySin.toFixed(1)}`);
+      dTay += (px === 0 ? `M ${px} ${yTay.toFixed(1)}` : ` L ${px} ${yTay.toFixed(1)}`);
+    }
+    document.getElementById("s1-sin-path").setAttribute("d", dSin);
+    document.getElementById("s1-taylor-path").setAttribute("d", dTay);
+  }
+
+  function showOnly(id) {
+    for (let i = 1; i <= 6; i++) {
+      document.getElementById("scene" + i).style.display = ("scene" + i === id) ? "block" : "none";
+    }
+  }
+
+  window.seekToFrame = function(frame) {
+    // 全局背景缓动漂移
+    const gridX = -(frame * 0.65) % 64;
+    const gridY = -(frame * 0.35) % 64;
+    document.getElementById("bg-grid").style.transform = `translate(${gridX}px, ${gridY}px)`;
+    document.getElementById("orb1").style.transform = `translate(${Math.sin(frame / 70) * 60}px, ${Math.cos(frame / 90) * 45}px)`;
+    document.getElementById("orb2").style.transform = `translate(${Math.cos(frame / 80) * 55}px, ${Math.sin(frame / 65) * 45}px)`;
+    document.getElementById("progress-fill").style.width = `${(frame / TOTAL_FRAMES) * 100}%`;
+
+    // ---------- SCENE 1: 0 - 180 ----------
+    if (frame < 180) {
+      showOnly("scene1");
+      document.getElementById("hud-scene").textContent = "SCENE 01 / 06 · BRAND INTRO";
+      const f = frame;
+      const curveP = interpolate(f, [5, 110], [0, 1], easeOutCubic);
+      buildMathCurves(curveP);
+
+      const sBadge = spring(f - 6, { damping: 13, stiffness: 110 });
+      const sTitle = spring(f - 18, { damping: 14, stiffness: 100 });
+      const sSub = spring(f - 34, { damping: 15, stiffness: 105 });
+      const sDesc = spring(f - 50, { damping: 16, stiffness: 95 });
+      const fadeOut = interpolate(f, [158, 180], [1, 0], easeInOutCubic);
+
+      document.getElementById("scene1").style.opacity = fadeOut;
+      document.getElementById("s1-badge").style.transform = `translateY(${(1 - sBadge) * 40}px) scale(${0.85 + 0.15 * sBadge})`;
+      document.getElementById("s1-badge").style.opacity = clamp(sBadge, 0, 1);
+
+      document.getElementById("s1-title").style.transform = `translateY(${(1 - sTitle) * 60}px) scale(${0.92 + 0.08 * sTitle})`;
+      document.getElementById("s1-title").style.opacity = clamp(sTitle, 0, 1);
+
+      document.getElementById("s1-sub").style.transform = `translateY(${(1 - sSub) * 45}px)`;
+      document.getElementById("s1-sub").style.opacity = clamp(sSub, 0, 1);
+
+      document.getElementById("s1-desc").style.transform = `translateY(${(1 - sDesc) * 35}px)`;
+      document.getElementById("s1-desc").style.opacity = clamp(sDesc, 0, 1);
+      return;
+    }
+
+    // ---------- SCENE 2: 180 - 375 ----------
+    if (frame < 375) {
+      showOnly("scene2");
+      document.getElementById("hud-scene").textContent = "SCENE 02 / 06 · INSIGHTS & SCALE";
+      const f = frame - 180;
+      const fadeIn = interpolate(f, [0, 18], [0, 1], easeOutCubic);
+      const fadeOut = interpolate(f, [175, 195], [1, 0], easeInOutCubic);
+      document.getElementById("scene2").style.opacity = fadeIn * fadeOut;
+
+      const sL = spring(f - 10, { damping: 14, stiffness: 100 });
+      const sR = spring(f - 22, { damping: 14, stiffness: 100 });
+      document.getElementById("s2-left").style.transform = `translateX(${(1 - sL) * -90}px)`;
+      document.getElementById("s2-left").style.opacity = clamp(sL, 0, 1);
+      document.getElementById("s2-right").style.transform = `translateX(${(1 - sR) * 90}px)`;
+      document.getElementById("s2-right").style.opacity = clamp(sR, 0, 1);
+
+      const targets = [6, 18, 1124, 397];
+      const suffixes = ["", "", "+", "+"];
+      for (let i = 0; i < 4; i++) {
+        const sk = spring(f - (40 + i * 10), { damping: 13, stiffness: 110 });
+        const el = document.getElementById("s2-kpi" + i);
+        el.style.transform = `translateY(${(1 - sk) * 65}px) scale(${0.88 + 0.12 * sk})`;
+        el.style.opacity = clamp(sk, 0, 1);
+        const countP = interpolate(f, [42 + i * 10, 115 + i * 8], [0, 1], easeOutCubic);
+        const val = Math.round(targets[i] * countP);
+        document.getElementById("kpi-num-" + i).textContent = val.toLocaleString() + suffixes[i];
+      }
+      return;
+    }
+
+    // ---------- SCENE 3: 375 - 630 (Home 3D -> Calc + Linalg) ----------
+    if (frame < 630) {
+      showOnly("scene3");
+      document.getElementById("hud-scene").textContent = "SCENE 03 / 06 · CALCULUS & LINEAR ALGEBRA";
+      const f = frame - 375; // 0..255
+      const fadeIn = interpolate(f, [0, 16], [0, 1], easeOutCubic);
+      const fadeOut = interpolate(f, [235, 255], [1, 0], easeInOutCubic);
+      document.getElementById("scene3").style.opacity = fadeIn * fadeOut;
+
+      // 前 110 帧展示首页总控台 3D 缓慢推焦，然后退出给高数+线代双屏
+      const homeEnter = spring(f, { damping: 15, stiffness: 90 });
+      const homeExit = interpolate(f, [95, 122], [1, 0], easeInOutCubic);
+      const homeZoom = interpolate(f, [0, 115], [0.95, 1.03], easeOutCubic);
+      const homeRotY = interpolate(f, [0, 115], [-6, 3], easeInOutCubic);
+      const homeWrap = document.getElementById("s3-home-wrap");
+      homeWrap.style.opacity = clamp(homeEnter, 0, 1) * homeExit;
+      homeWrap.style.display = f < 126 ? "block" : "none";
+      document.getElementById("s3-home-card").style.transform =
+        `rotateY(${homeRotY}deg) rotateX(2deg) scale(${homeZoom})`;
+
+      // 112 帧后高数+线代双星从两侧弹簧切入
+      const calcS = spring(f - 114, { damping: 14, stiffness: 100 });
+      const linS = spring(f - 126, { damping: 14, stiffness: 100 });
+      const calcEl = document.getElementById("s3-calc-wrap");
+      const linEl = document.getElementById("s3-linalg-wrap");
+      calcEl.style.display = f >= 110 ? "block" : "none";
+      linEl.style.display = f >= 120 ? "block" : "none";
+      const drift = interpolate(f, [120, 255], [0, -10], easeOutCubic);
+      calcEl.style.transform = `translate(${(1 - calcS) * -140}px, ${drift}px) scale(${0.92 + 0.08 * calcS})`;
+      calcEl.style.opacity = clamp(calcS, 0, 1);
+      linEl.style.transform = `translate(${(1 - linS) * 140}px, ${drift}px) scale(${0.92 + 0.08 * linS})`;
+      linEl.style.opacity = clamp(linS, 0, 1);
+      return;
+    }
+
+    // ---------- SCENE 4: 630 - 885 (Python + English) ----------
+    if (frame < 885) {
+      showOnly("scene4");
+      document.getElementById("hud-scene").textContent = "SCENE 04 / 06 · PYTHON & ENGLISH LAB";
+      const f = frame - 630; // 0..255
+      const fadeIn = interpolate(f, [0, 16], [0, 1], easeOutCubic);
+      const fadeOut = interpolate(f, [235, 255], [1, 0], easeInOutCubic);
+      document.getElementById("scene4").style.opacity = fadeIn * fadeOut;
+
+      const sPy = spring(f - 6, { damping: 14, stiffness: 100 });
+      const sEn = spring(f - 22, { damping: 14, stiffness: 100 });
+      const gentleScale = interpolate(f, [30, 255], [1.0, 1.035], easeInOutCubic);
+
+      document.getElementById("s4-py").style.transform =
+        `translateY(${(1 - sPy) * 80}px) scale(${(0.93 + 0.07 * sPy) * gentleScale})`;
+      document.getElementById("s4-py").style.opacity = clamp(sPy, 0, 1);
+
+      document.getElementById("s4-en").style.transform =
+        `translateY(${(1 - sEn) * 80}px) scale(${(0.93 + 0.07 * sEn) * gentleScale})`;
+      document.getElementById("s4-en").style.opacity = clamp(sEn, 0, 1);
+      return;
+    }
+
+    // ---------- SCENE 5: 885 - 1095 (Xigai Cloze + 390px Mobile) ----------
+    if (frame < 1095) {
+      showOnly("scene5");
+      document.getElementById("hud-scene").textContent = "SCENE 05 / 06 · CLOZE RECALL & MOBILE";
+      const f = frame - 885; // 0..210
+      const fadeIn = interpolate(f, [0, 16], [0, 1], easeOutCubic);
+      const fadeOut = interpolate(f, [190, 210], [1, 0], easeInOutCubic);
+      document.getElementById("scene5").style.opacity = fadeIn * fadeOut;
+
+      const sXi = spring(f - 6, { damping: 14, stiffness: 95 });
+      const sPh = spring(f - 24, { damping: 12, stiffness: 110 });
+      const phoneFloat = Math.sin(f / 18) * 10;
+
+      document.getElementById("s5-xigai").style.transform = `translateX(${(1 - sXi) * -100}px)`;
+      document.getElementById("s5-xigai").style.opacity = clamp(sXi, 0, 1);
+
+      document.getElementById("s5-phone").style.transform =
+        `translateY(${(1 - sPh) * 130 + phoneFloat}px) rotate(${interpolate(f, [24, 100], [5, -2], easeOutCubic)}deg) scale(${0.86 + 0.14 * sPh})`;
+      document.getElementById("s5-phone").style.opacity = clamp(sPh, 0, 1);
+      return;
+    }
+
+    // ---------- SCENE 6: 1095 - 1260 (CTA Outro) ----------
+    showOnly("scene6");
+    document.getElementById("hud-scene").textContent = "SCENE 06 / 06 · LIVE DEMO";
+    const f = frame - 1095; // 0..165
+    const sB = spring(f - 4, { damping: 14, stiffness: 100 });
+    const sT = spring(f - 14, { damping: 13, stiffness: 95 });
+    const sS = spring(f - 28, { damping: 14, stiffness: 100 });
+    const sU = spring(f - 42, { damping: 12, stiffness: 120 });
+    const pulse = 1 + Math.sin(Math.max(0, f - 55) / 10) * 0.025;
+
+    document.getElementById("scene6").style.opacity = interpolate(f, [0, 15], [0, 1], easeOutCubic);
+    document.getElementById("s6-badge").style.transform = `translateY(${(1 - sB) * 35}px)`;
+    document.getElementById("s6-badge").style.opacity = clamp(sB, 0, 1);
+    document.getElementById("s6-title").style.transform = `scale(${0.88 + 0.12 * sT})`;
+    document.getElementById("s6-title").style.opacity = clamp(sT, 0, 1);
+    document.getElementById("s6-slogan").style.transform = `translateY(${(1 - sS) * 30}px)`;
+    document.getElementById("s6-slogan").style.opacity = clamp(sS, 0, 1);
+    document.getElementById("s6-url").style.transform = `scale(${(0.85 + 0.15 * sU) * pulse})`;
+    document.getElementById("s6-url").style.opacity = clamp(sU, 0, 1);
+    document.getElementById("s6-footer").style.opacity = interpolate(f, [52, 75], [0, 1], easeOutCubic);
+  };
+
+  // 默认渲染第 60 帧方便浏览器预览调试
+  window.seekToFrame(60);
+</script>
+</body>
+</html>
