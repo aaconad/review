@@ -26,6 +26,10 @@ dist-ssr
 # Competition large media & temporary frames
 competition/assets/
 competition/vibemotion-demo/frames/
+competition/vibemotion-demo/live_clips/
+competition/vibemotion-demo/*.wav
+competition/vibemotion-demo/*.log
 competition/*.mp4
 competition/*.pptx
 competition/preview_frames/
+competition/preview_v2/

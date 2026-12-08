@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>LuojiaViz · Vibe Motion 2.0 FX Engine</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background: #050B1F;
+      font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+      color: #ffffff;
+      -webkit-font-smoothing: antialiased;
+    }
+    #stage {
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background: #050B1F;
+    }
+    #fx-bg {
+      position: absolute;
+      inset: 0;
+      width: 1920px;
+      height: 1080px;
+      z-index: 1;
+    }
+    #fx-fg {
+      position: absolute;
+      inset: 0;
+      width: 1920px;
+      height: 1080px;
+      z-index: 40;
+      pointer-events: none;
+    }
+    .layer {
+      position: absolute;
+      inset: 0;
+      width: 1920px;
+      height: 1080px;
+      z-index: 15;
+      display: none;
+    }
+    .neon-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 26px;
+      border-radius: 999px;
+      background: rgba(10, 18, 45, 0.82);
+      border: 2px solid rgba(251, 191, 36, 0.85);
+      color: #FEF08A;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      box-shadow: 0 0 28px rgba(245, 158, 11, 0.35), 0 10px 28px rgba(0, 0, 0, 0.4);
+    }
+    /* 炫彩流动霓虹渐变边框容器 */
+    .rainbow-shell {
+      position: relative;
+      padding: 4px;
+      border-radius: 26px;
+      box-shadow: 0 32px 95px rgba(0, 0, 0, 0.68), 0 0 48px rgba(56, 189, 248, 0.28);
+    }
+    .browser-inner {
+      border-radius: 22px;
+      overflow: hidden;
+      background: #0F172A;
+    }
+    .browser-bar {
+      height: 40px;
+      background: linear-gradient(90deg, #1E293B, #0F172A);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .dots { display: flex; gap: 9px; align-items: center; }
+    .dot { width: 12px; height: 12px; border-radius: 50%; }
+    .url-chip {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px;
+      padding: 4px 18px;
+      font-size: 14px;
+      color: #CBD5E1;
+      font-family: Consolas, monospace;
+    }
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #6EE7B7;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      padding: 3px 12px;
+      border-radius: 999px;
+      font-family: Consolas, monospace;
+    }
+    .live-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #34D399;
+      box-shadow: 0 0 10px #34D399;
+    }
+    #live-img {
+      display: block;
+      width: 1280px;
+      height: 760px;
+      object-fit: cover;
+      background: #FAF8F4;
+    }
+    /* 右侧动效解说侧栏 */
+    .side-panel {
+      width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .action-card {
+      background: rgba(12, 22, 52, 0.82);
+      border: 1.5px solid rgba(255, 255, 255, 0.18);
+      border-radius: 22px;
+      padding: 22px 26px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
+    }
+    .action-banner {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(56, 189, 248, 0.22));
+      border: 2px solid rgba(251, 191, 36, 0.7);
+      border-radius: 18px;
+      padding: 18px 22px;
+      box-shadow: 0 0 30px rgba(245, 158, 11, 0.22);
+    }
+    /* 手机框 */
+    .phone-shell {
+      padding: 5px;
+      border-radius: 52px;
+      box-shadow: 0 36px 90px rgba(0, 0, 0, 0.7), 0 0 55px rgba(52, 211, 153, 0.3);
+    }
+    .phone-body {
+      width: 392px;
+      border-radius: 47px;
+      padding: 14px;
+      background: linear-gradient(145deg, #1E293B, #090F20);
+    }
+    .phone-screen {
+      border-radius: 35px;
+      overflow: hidden;
+      background: #FAF8F4;
+      position: relative;
+      padding-top: 24px;
+    }
+    .phone-notch {
+      position: absolute;
+      top: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 96px;
+      height: 15px;
+      border-radius: 999px;
+      background: #0B1225;
+      z-index: 5;
+    }
+    #mobile-img {
+      display: block;
+      width: 100%;
+      height: 785px;
+      object-fit: cover;
+      object-position: top center;
+    }
+    .kpi-neon {
+      background: rgba(11, 20, 48, 0.84);
+      border: 1.5px solid rgba(255, 255, 255, 0.18);
+      border-radius: 24px;
+      padding: 28px 30px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.4);
+    }
+    #hud-top-right {
+      position: absolute;
+      right: 54px;
+      top: 30px;
+      z-index: 45;
+      font-family: Consolas, monospace;
+      font-size: 16px;
+      font-weight: 700;
+      color: rgba(226, 232, 240, 0.85);
+      background: rgba(10, 18, 42, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 7px 18px;
+      border-radius: 999px;
+    }
+    #progress-bar {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 6px;
+      width: 0%;
+      z-index: 55;
+      background: linear-gradient(90deg, #38BDF8, #A855F7, #F43F5E, #F59E0B, #34D399);
+      box-shadow: 0 0 18px rgba(245, 158, 11, 0.8);
+    }
+  </style>
+</head>
+<body>
+<div id="stage">
+  <!-- 背景极光 + 粒子 + 数学符号雨 Canvas -->
+  <canvas id="fx-bg" width="1920" height="1080"></canvas>
+
+  <!-- ================= ACT 1: 高燃霓虹粒子开场 (0 - 145) ================= -->
+  <div id="act-intro" class="layer">
+    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 120px;">
+      <div id="in-pill" class="neon-pill" style="margin-bottom:34px;">
+        ✦ 武汉大学数智马拉松参赛作品 · 真实交互 &amp; VIBE MOTION 演示
+      </div>
+      <div id="in-title" style="font-size:118px;font-weight:900;letter-spacing:-2px;line-height:1.12;background:linear-gradient(110deg,#FFFFFF 18%,#38BDF8 52%,#FDE047 82%,#FB7185 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 12px 32px rgba(56,189,248,0.35));">
+        珞珈智绘 · LuojiaViz
+      </div>
+      <div id="in-sub" style="margin-top:26px;font-size:40px;font-weight:800;color:#FDE68A;letter-spacing:2px;text-shadow:0 4px 20px rgba(245,158,11,0.45);">
+        数智赋能 · 多学科交互式可视化期末复习平台
+      </div>
+      <div id="in-chips" style="display:flex;gap:18px;margin-top:44px;flex-wrap:wrap;justify-content:center;">
+        <span style="padding:10px 24px;border-radius:14px;background:rgba(37,99,235,0.35);border:1.5px solid #60A5FA;font-size:21px;font-weight:700;">高数 7 章动态实验室</span>
+        <span style="padding:10px 24px;border-radius:14px;background:rgba(99,102,241,0.35);border:1.5px solid #A5B4FC;font-size:21px;font-weight:700;">线代 5 章矩阵变换</span>
+        <span style="padding:10px 24px;border-radius:14px;background:rgba(217,119,6,0.35);border:1.5px solid #FCD34D;font-size:21px;font-weight:700;">Python 算法动态沙盒</span>
+        <span style="padding:10px 24px;border-radius:14px;background:rgba(225,29,72,0.35);border:1.5px solid #FDA4AF;font-size:21px;font-weight:700;">英语查词 &amp; 思政挖空</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= ACT 2-5: 真实桌面交互演示舞台 (145 - 979) ================= -->
+  <div id="act-desktop" class="layer">
+    <!-- 顶部动态章节标题 -->
+    <div id="desk-head" style="position:absolute;left:64px;top:36px;display:flex;align-items:center;gap:22px;">
+      <div id="desk-pill" class="neon-pill" style="font-size:20px;padding:8px 22px;">LIVE DEMO</div>
+      <div id="desk-title" style="font-size:40px;font-weight:900;text-shadow:0 4px 20px rgba(0,0,0,0.45);">高数交互实验室</div>
+    </div>
+
+    <!-- 主体：左 真实交互浏览器 + 右 实时动作解说卡片 -->
+    <div style="position:absolute;left:64px;right:64px;top:116px;display:flex;align-items:center;justify-content:space-between;gap:38px;perspective:1800px;">
+      <div id="desk-browser-wrap" style="transform-origin:center center;">
+        <div id="desk-rainbow" class="rainbow-shell">
+          <div class="browser-inner">
+            <div class="browser-bar">
+              <div class="dots">
+                <span class="dot" style="background:#FF5F56;"></span>
+                <span class="dot" style="background:#FFBD2E;"></span>
+                <span class="dot" style="background:#27C93F;"></span>
+                <div id="desk-url" class="url-chip" style="margin-left:14px;">https://aaconad.github.io/review/#/calculus/1/visual</div>
+              </div>
+              <div class="live-badge"><span class="live-dot"></span> REAL INTERACTION</div>
+            </div>
+            <img id="live-img" src="" alt="Live Demo" />
+          </div>
+        </div>
+      </div>
+
+      <div id="desk-side" class="side-panel">
+        <div class="action-banner">
+          <div style="font-size:15px;font-weight:800;color:#FDE047;letter-spacing:1px;margin-bottom:8px;">▶ 当前实时操作演示</div>
+          <div id="desk-action-text" style="font-size:26px;font-weight:900;line-height:1.35;color:#FFFFFF;">
+            拖动 ε 误差滑块，实时压缩极限走廊
+          </div>
+        </div>
+
+        <div class="action-card">
+          <div id="desk-card1-title" style="font-size:22px;font-weight:800;color:#38BDF8;margin-bottom:10px;">核心亮点</div>
+          <div id="desk-card1-body" style="font-size:18px;color:#E2E8F0;line-height:1.65;">
+            所有公式采用本地 KaTeX 标准排版，彻底告别 1/2 等纯文本公式。
+          </div>
+        </div>
+
+        <div class="action-card">
+          <div id="desk-card2-title" style="font-size:22px;font-weight:800;color:#6EE7B7;margin-bottom:10px;">题库与闯关规模</div>
+          <div id="desk-card2-body" style="font-size:18px;color:#E2E8F0;line-height:1.65;">
+            每章内置互动实验 + 知识图谱 + 速记闪卡 + 阶梯真题刷题馆。
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= ACT 6: 390px 手机端真实操作 + 炫彩 KPI 墙 (979 - 1145) ================= -->
+  <div id="act-mobile" class="layer">
+    <div style="position:absolute;left:84px;top:44px;display:flex;align-items:center;gap:22px;">
+      <div class="neon-pill" style="border-color:#34D399;color:#A7F3D0;">05 · 390px 移动原生适配 &amp; 成果总览</div>
+      <div style="font-size:42px;font-weight:900;">手机实时滑动打卡 × 番茄钟伴学</div>
+    </div>
+
+    <!-- 左侧 3D 手机实时操作 -->
+    <div id="mob-phone-wrap" style="position:absolute;left:130px;top:128px;">
+      <div id="mob-rainbow" class="phone-shell">
+        <div class="phone-body">
+          <div class="phone-screen">
+            <div class="phone-notch"></div>
+            <img id="mobile-img" src="" alt="Mobile Live" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧实时动作条 + 2x2 弹簧计数霓虹 KPI 卡 -->
+    <div id="mob-right" style="position:absolute;left:640px;right:84px;top:165px;display:flex;flex-direction:column;gap:28px;">
+      <div class="action-banner" style="border-color:#34D399;background:linear-gradient(135deg, rgba(16,185,129,0.25), rgba(56,189,248,0.2));">
+        <div style="font-size:16px;font-weight:800;color:#6EE7B7;margin-bottom:6px;">▶ 手机端 390px 真实操作录屏</div>
+        <div id="mob-action-text" style="font-size:28px;font-weight:900;color:#FFFFFF;">
+          丝滑浏览 6 科日程 → 真实点击启动番茄钟倒计时走秒
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:26px;">
+        <div id="mkpi-0" class="kpi-neon" style="border-top:5px solid #F59E0B;">
+          <div id="mkpi-v0" style="font-size:64px;font-weight:900;color:#FDE047;font-family:Consolas,monospace;">0</div>
+          <div style="font-size:22px;color:#CBD5E1;margin-top:6px;font-weight:700;">门期末必考全覆盖</div>
+        </div>
+        <div id="mkpi-1" class="kpi-neon" style="border-top:5px solid #38BDF8;">
+          <div id="mkpi-v1" style="font-size:64px;font-weight:900;color:#7DD3FC;font-family:Consolas,monospace;">0</div>
+          <div style="font-size:22px;color:#CBD5E1;margin-top:6px;font-weight:700;">大参数化交互实验室</div>
+        </div>
+        <div id="mkpi-2" class="kpi-neon" style="border-top:5px solid #34D399;">
+          <div id="mkpi-v2" style="font-size:64px;font-weight:900;color:#6EE7B7;font-family:Consolas,monospace;">0</div>
+          <div style="font-size:22px;color:#CBD5E1;margin-top:6px;font-weight:700;">道分级题库 + 闯关题</div>
+        </div>
+        <div id="mkpi-3" class="kpi-neon" style="border-top:5px solid #FB7185;">
+          <div id="mkpi-v3" style="font-size:64px;font-weight:900;color:#FDA4AF;font-family:Consolas,monospace;">0</div>
+          <div style="font-size:22px;color:#CBD5E1;margin-top:6px;font-weight:700;">词离线词典 &amp; 生词本</div>
+        </div>
+      </div>
+
+      <div class="action-card" style="padding:20px 28px;display:flex;align-items:center;justify-content:space-between;">
+        <span style="font-size:21px;font-weight:700;color:#E2E8F0;">React 19 · TypeScript · Tailwind v4 · KaTeX · GitHub Pages CI</span>
+        <span style="font-size:18px;font-weight:800;color:#FCD34D;">零后端 · 本地离线持久化</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= ACT 7: 璀璨霓虹收尾 CTA (1145 - 1305) ================= -->
+  <div id="act-outro" class="layer">
+    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
+      <div id="out-pill" class="neon-pill" style="margin-bottom:32px;">★ 武汉大学数智马拉松参赛作品</div>
+      <div id="out-title" style="font-size:112px;font-weight:900;background:linear-gradient(110deg,#FFFFFF 22%,#7DD3FC 55%,#FDE047 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">
+        珞珈智绘 · LuojiaViz
+      </div>
+      <div id="out-slogan" style="margin-top:22px;font-size:40px;font-weight:800;color:#DBEAFE;letter-spacing:2px;">
+        让抽象的知识看得见，让期末的冲刺有节奏
+      </div>
+      <div id="out-url" style="margin-top:50px;padding:24px 62px;border-radius:999px;background:#FFFFFF;color:#1E3A8A;font-size:38px;font-weight:900;font-family:Consolas,monospace;border:4px solid #F59E0B;box-shadow:0 0 68px rgba(245,158,11,0.58), 0 0 110px rgba(56,189,248,0.4);">
+        https://aaconad.github.io/review/
+      </div>
+      <div id="out-sub" style="margin-top:38px;font-size:24px;color:#93C5FD;font-weight:600;">
+        开源代码：github.com/aaconad/review  ·  欢迎评委老师扫码 / 点击现场体验
+      </div>
+    </div>
+  </div>
+
+  <!-- 前景粒子爆炸 + 转场七彩光刃 + 底部 48 频段音频频谱 Canvas -->
+  <canvas id="fx-fg" width="1920" height="1080"></canvas>
+  <div id="hud-top-right">ACT 01 / 07</div>
+  <div id="progress-bar"></div>
+</div>
+
+<script>
+  const FPS = 30;
+  const TOTAL_FRAMES = 1305; // 43.5 秒
+
+  // 严格匹配刚录制好的 5 段真实交互帧数
+  const CUTS = {
+    introEnd: 145,
+    clip1Start: 145, clip1Len: 203, // -> 348
+    clip2Start: 348, clip2Len: 233, // -> 581
+    clip3Start: 581, clip3Len: 176, // -> 757
+    clip4Start: 757, clip4Len: 222, // -> 979
+    mobileStart: 979, mobileLen: 166, // -> 1145 (播放 107 帧并在末尾微停定格展示走秒)
+    outroStart: 1145, // -> 1305
+  };
+
+  const TRANSITION_FRAMES = [0, 145, 348, 581, 757, 979, 1145];
+
+  // 各幕专属霓虹调色板（丰富多彩自动流转）
+  const THEMES = [
+    { c1: [37, 99, 235],   c2: [168, 85, 247], c3: [245, 158, 11] }, // Intro: 皇家蓝+霓虹紫+金
+    { c1: [14, 165, 233],  c2: [37, 99, 235],  c3: [52, 211, 153] }, // 高数: 科技青+墨蓝+翠绿
+    { c1: [124, 58, 237],  c2: [236, 72, 153], c3: [56, 189, 248] }, // 线代: 电光紫+洋红+冰蓝
+    { c1: [245, 158, 11],  c2: [249, 115, 22], c3: [34, 211, 238] }, // Python: 琥珀金+焰橙+赛博青
+    { c1: [225, 29, 72],   c2: [245, 158, 11], c3: [168, 85, 247] }, // 英语&习概: 玫瑰红+金+紫
+    { c1: [16, 185, 129],  c2: [6, 182, 212],  c3: [250, 204, 21] }, // 移动端: 翡翠绿+天青+明黄
+    { c1: [30, 58, 138],   c2: [245, 158, 11], c3: [244, 63, 94]  }, // Outro: 墨蓝+鎏金+珊瑚
+  ];
+
+  const bgCtx = document.getElementById("fx-bg").getContext("2d");
+  const fgCtx = document.getElementById("fx-fg").getContext("2d");
+  const liveImg = document.getElementById("live-img");
+  const mobileImg = document.getElementById("mobile-img");
+
+  function clamp(v, mn, mx) { return Math.min(mx, Math.max(mn, v)); }
+  function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+  function easeInOutCubic(t) { return t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2, 3)/2; }
+  function interp(f, [a, b], [x, y], fn) {
+    const t = clamp((f - a) / (b - a), 0, 1);
+    return x + (y - x) * (fn ? fn(t) : t);
+  }
+  function spring(f, { damping = 13, stiffness = 115, mass = 1 } = {}) {
+    if (f <= 0) return 0;
+    const t = f / FPS;
+    const w0 = Math.sqrt(stiffness / mass);
+    const z = damping / (2 * Math.sqrt(stiffness * mass));
+    if (z < 1) {
+      const wd = w0 * Math.sqrt(1 - z * z);
+      return clamp(1 - Math.exp(-z * w0 * t) * (Math.cos(wd * t) + (z * w0 / wd) * Math.sin(wd * t)), 0, 1.15);
+    }
+    return clamp(1 - Math.exp(-w0 * t) * (1 + w0 * t), 0, 1.15);
+  }
+
+  // 确定性伪随机生成器，保证飘浮符号与粒子每帧 100% 确定无闪烁
+  function seeded(n) {
+    const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return x - Math.floor(x);
+  }
+
+  const SYMBOLS = ["∫", "∑", "λ", "ε", "δ", "π", "∇", "∞", "∂", "det(A)", "O(n log n)", "lim", "sin x", "P⁻¹AP", "def", "=>"];
+  const FLOATERS = Array.from({ length: 44 }, (_, i) => ({
+    x: seeded(i * 3 + 1) * 1920,
+    y: seeded(i * 3 + 2) * 1080,
+    vx: (seeded(i * 5 + 1) - 0.5) * 1.1,
+    vy: -0.45 - seeded(i * 5 + 2) * 1.25,
+    size: 16 + seeded(i * 7) * 28,
+    sym: SYMBOLS[i % SYMBOLS.length],
+    hueOff: i * 29,
+    phase: seeded(i * 11) * Math.PI * 2,
+  }));
+
+  const STARS = Array.from({ length: 90 }, (_, i) => ({
+    x: seeded(i * 13 + 4) * 1920,
+    y: seeded(i * 13 + 7) * 1080,
+    r: 1.2 + seeded(i * 17) * 2.8,
+    speed: 0.4 + seeded(i * 19) * 1.4,
+    phase: seeded(i * 23) * Math.PI * 2,
+  }));
+
+  function getActIndex(f) {
+    if (f < CUTS.clip1Start) return 0;
+    if (f < CUTS.clip2Start) return 1;
+    if (f < CUTS.clip3Start) return 2;
+    if (f < CUTS.clip4Start) return 3;
+    if (f < CUTS.mobileStart) return 4;
+    if (f < CUTS.outroStart) return 5;
+    return 6;
+  }
+
+  function rgbStr(arr, a) {
+    return `rgba(${Math.round(arr[0])},${Math.round(arr[1])},${Math.round(arr[2])},${a})`;
+  }
+
+  function drawBackgroundFX(frame, actIdx) {
+    const th = THEMES[actIdx];
+    bgCtx.clearRect(0, 0, 1920, 1080);
+
+    // 1. 深空底色渐变
+    const baseGrad = bgCtx.createLinearGradient(0, 0, 1920, 1080);
+    baseGrad.addColorStop(0, "#050B1E");
+    baseGrad.addColorStop(0.5, "#0B1638");
+    baseGrad.addColorStop(1, "#040817");
+    bgCtx.fillStyle = baseGrad;
+    bgCtx.fillRect(0, 0, 1920, 1080);
+
+    // 2. 三色动态霓虹极光光团（随帧轨道漫游）
+    const orbs = [
+      { c: th.c1, x: 360 + Math.sin(frame * 0.018) * 260, y: 240 + Math.cos(frame * 0.015) * 180, r: 680, a: 0.34 },
+      { c: th.c2, x: 1520 + Math.cos(frame * 0.016) * 240, y: 340 + Math.sin(frame * 0.021) * 200, r: 640, a: 0.28 },
+      { c: th.c3, x: 960 + Math.sin(frame * 0.022 + 1.5) * 320, y: 860 + Math.cos(frame * 0.019) * 140, r: 600, a: 0.24 },
+    ];
+    for (const o of orbs) {
+      const g = bgCtx.createRadialGradient(o.x, o.y, 10, o.x, o.y, o.r);
+      g.addColorStop(0, rgbStr(o.c, o.a));
+      g.addColorStop(1, rgbStr(o.c, 0));
+      bgCtx.fillStyle = g;
+      bgCtx.fillRect(0, 0, 1920, 1080);
+    }
+
+    // 3. 流动极光丝带波纹（3 层炫彩正弦彩带）
+    for (let w = 0; w < 3; w++) {
+      bgCtx.beginPath();
+      const baseY = 300 + w * 240;
+      for (let x = 0; x <= 1920; x += 24) {
+        const y = baseY
+          + Math.sin(x * 0.0032 + frame * (0.032 + w * 0.008) + w * 2) * (70 + w * 18)
+          + Math.cos(x * 0.0018 - frame * 0.02 + w) * 40;
+        if (x === 0) bgCtx.moveTo(x, y);
+        else bgCtx.lineTo(x, y);
+      }
+      const wg = bgCtx.createLinearGradient(0, 0, 1920, 0);
+      wg.addColorStop(0, rgbStr(th.c1, 0));
+      wg.addColorStop(0.35, rgbStr(w === 1 ? th.c2 : th.c1, 0.28));
+      wg.addColorStop(0.7, rgbStr(th.c3, 0.30));
+      wg.addColorStop(1, rgbStr(th.c2, 0));
+      bgCtx.strokeStyle = wg;
+      bgCtx.lineWidth = 3.5 + w * 1.5;
+      bgCtx.stroke();
+    }
+
+    // 4. 移动数学坐标微网格
+    bgCtx.strokeStyle = "rgba(148, 163, 184, 0.07)";
+    bgCtx.lineWidth = 1;
+    const gx = -(frame * 0.9) % 64;
+    const gy = -(frame * 0.45) % 64;
+    bgCtx.beginPath();
+    for (let x = gx; x < 1920; x += 64) { bgCtx.moveTo(x, 0); bgCtx.lineTo(x, 1080); }
+    for (let y = gy; y < 1080; y += 64) { bgCtx.moveTo(0, y); bgCtx.lineTo(1920, y); }
+    bgCtx.stroke();
+
+    // 5. 闪烁微光粒子星海
+    for (const st of STARS) {
+      const x = ((st.x - frame * st.speed * 0.6) % 1920 + 1920) % 1920;
+      const y = ((st.y - frame * st.speed * 0.9) % 1080 + 1080) % 1080;
+      const tw = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(frame * 0.12 + st.phase));
+      bgCtx.fillStyle = `rgba(224, 242, 254, ${(tw * 0.65).toFixed(2)})`;
+      bgCtx.beginPath();
+      bgCtx.arc(x, y, st.r, 0, Math.PI * 2);
+      bgCtx.fill();
+    }
+
+    // 6. 飘浮霓虹数学/代码符号雨
+    bgCtx.textAlign = "center";
+    bgCtx.textBaseline = "middle";
+    for (const fl of FLOATERS) {
+      const x = ((fl.x + frame * fl.vx * 1.8) % 1920 + 1920) % 1920;
+      const y = ((fl.y + frame * fl.vy * 1.5) % 1080 + 1080) % 1080;
+      const alpha = (0.09 + 0.08 * Math.sin(frame * 0.08 + fl.phase));
+      bgCtx.font = `700 ${Math.round(fl.size)}px Consolas, "Microsoft YaHei", sans-serif`;
+      bgCtx.fillStyle = `hsla(${(fl.hueOff + frame * 1.2) % 360}, 90%, 75%, ${alpha.toFixed(2)})`;
+      bgCtx.fillText(fl.sym, x, y);
+    }
+
+    // 7. 开场专属：实时发光 sin(x) 与 5 阶泰勒逼近曲线绘制
+    if (actIdx === 0) {
+      const p = interp(frame, [4, 98], [0, 1], easeOutCubic);
+      const maxX = Math.floor(1920 * p);
+      const cy = 580, amp = 220;
+      // sin(x)
+      bgCtx.beginPath();
+      for (let px = 0; px <= maxX; px += 10) {
+        const x = ((px - 960) / 960) * 3.5;
+        const y = cy - Math.sin(x) * amp;
+        if (px === 0) bgCtx.moveTo(px, y); else bgCtx.lineTo(px, y);
+      }
+      const cg = bgCtx.createLinearGradient(0, 0, 1920, 0);
+      cg.addColorStop(0, "#38BDF8"); cg.addColorStop(0.5, "#FDE047"); cg.addColorStop(1, "#34D399");
+      bgCtx.strokeStyle = cg;
+      bgCtx.lineWidth = 5;
+      bgCtx.stroke();
+
+      // Taylor 5 阶红粉虚线
+      bgCtx.save();
+      bgCtx.setLineDash([14, 10]);
+      bgCtx.beginPath();
+      for (let px = 0; px <= maxX; px += 10) {
+        const x = ((px - 960) / 960) * 3.5;
+        const t5 = x - (x**3)/6 + (x**5)/120;
+        const y = cy - clamp(t5, -2.0, 2.0) * amp;
+        if (px === 0) bgCtx.moveTo(px, y); else bgCtx.lineTo(px, y);
+      }
+      bgCtx.strokeStyle = "rgba(251, 113, 133, 0.85)";
+      bgCtx.lineWidth = 3.5;
+      bgCtx.stroke();
+      bgCtx.restore();
+    }
+  }
+
+  function drawForegroundFX(frame, actIdx) {
+    const th = THEMES[actIdx];
+    fgCtx.clearRect(0, 0, 1920, 1080);
+
+    // 1. 底部 48 频段彩虹音频可视化频谱条（按 120 BPM = 每 15 帧一拍踩点律动）
+    const beatPhase = (frame % 15) / 15;
+    const kick = Math.exp(-beatPhase * 5.2);
+    const barCount = 52;
+    const barW = 14;
+    const gap = 8;
+    const totalW = barCount * (barW + gap);
+    const startX = (1920 - totalW) / 2;
+    for (let i = 0; i < barCount; i++) {
+      const wave = 0.5 + 0.5 * Math.sin(frame * 0.22 + i * 0.45) * Math.cos(frame * 0.11 - i * 0.25);
+      const centerBoost = 1 - Math.abs(i - barCount / 2) / (barCount / 2) * 0.55;
+      const h = (8 + (wave * 24 + kick * 26) * centerBoost);
+      const hue = (i * 7 + frame * 2.5) % 360;
+      fgCtx.fillStyle = `hsla(${hue}, 92%, 66%, 0.72)`;
+      fgCtx.fillRect(startX + i * (barW + gap), 1072 - h, barW, h);
+    }
+
+    // 2. 转场高燃冲击特效：七彩径向能量波 + 45°霓虹光刃扫屏 + 36 颗炫彩星爆粒子
+    for (const tf of TRANSITION_FRAMES) {
+      const dt = frame - tf;
+      if (dt >= 0 && dt < 24) {
+        const p = dt / 24;
+        // 能量冲击波双环
+        const r1 = 60 + easeOutCubic(p) * 1150;
+        fgCtx.save();
+        fgCtx.strokeStyle = rgbStr(th.c3, (1 - p) * 0.75);
+        fgCtx.lineWidth = 10 * (1 - p);
+        fgCtx.beginPath();
+        fgCtx.arc(960, 540, r1, 0, Math.PI * 2);
+        fgCtx.stroke();
+
+        // 斜向霓虹光刃 Wipe 扫屏
+        const sweepX = -400 + easeOutCubic(p) * 2800;
+        const swGrad = fgCtx.createLinearGradient(sweepX - 180, 0, sweepX + 180, 1080);
+        swGrad.addColorStop(0, "rgba(56,189,248,0)");
+        swGrad.addColorStop(0.45, `rgba(255,255,255,${((1-p)*0.55).toFixed(2)})`);
+        swGrad.addColorStop(0.55, rgbStr(th.c2, (1 - p) * 0.55));
+        swGrad.addColorStop(1, "rgba(245,158,11,0)");
+        fgCtx.fillStyle = swGrad;
+        fgCtx.beginPath();
+        fgCtx.moveTo(sweepX - 240, 0);
+        fgCtx.lineTo(sweepX + 160, 0);
+        fgCtx.lineTo(sweepX - 160, 1080);
+        fgCtx.lineTo(sweepX - 560, 1080);
+        fgCtx.closePath();
+        fgCtx.fill();
+
+        // 36 颗星芒粒子爆射
+        for (let k = 0; k < 36; k++) {
+          const ang = (Math.PI * 2 * k) / 36 + (tf % 7) * 0.15;
+          const dist = easeOutCubic(p) * (240 + (k % 5) * 150);
+          const px = 960 + Math.cos(ang) * dist;
+          const py = 540 + Math.sin(ang) * dist;
+          const sz = (1 - p) * (5 + (k % 3) * 3);
+          fgCtx.fillStyle = `hsla(${(k * 18 + frame * 4) % 360}, 95%, 70%, ${(1 - p).toFixed(2)})`;
+          fgCtx.beginPath();
+          fgCtx.arc(px, py, sz, 0, Math.PI * 2);
+          fgCtx.fill();
+        }
+        fgCtx.restore();
+      }
+    }
+  }
+
+  async function setImgSrc(imgEl, url) {
+    if (imgEl.dataset.cur === url) return;
+    imgEl.dataset.cur = url;
+    imgEl.src = url;
+    try {
+      await imgEl.decode();
+    } catch {
+      // ignore
+    }
+  }
+
+  function showOnly(id) {
+    for (const lid of ["act-intro", "act-desktop", "act-mobile", "act-outro"]) {
+      document.getElementById(lid).style.display = (lid === id) ? "block" : "none";
+    }
+  }
+
+  function pad4(n) { return String(n).padStart(4, "0"); }
+
+  window.seekToFrame = async function(frame) {
+    const actIdx = getActIndex(frame);
+    drawBackgroundFX(frame, actIdx);
+    drawForegroundFX(frame, actIdx);
+    document.getElementById("progress-bar").style.width = `${(frame / TOTAL_FRAMES) * 100}%`;
+
+    // 旋转流动彩虹边框 CSS 角度
+    const angle = (frame * 5) % 360;
+    const rainbowCss = `linear-gradient(${angle}deg, #38BDF8, #A855F7, #F43F5E, #F59E0B, #34D399, #38BDF8)`;
+    document.getElementById("desk-rainbow").style.background = rainbowCss;
+    document.getElementById("mob-rainbow").style.background = rainbowCss;
+
+    // ---------- ACT 1: INTRO ----------
+    if (actIdx === 0) {
+      showOnly("act-intro");
+      document.getElementById("hud-top-right").textContent = "ACT 01 / 07 · VIBE INTRO";
+      const s1 = spring(frame - 4);
+      const s2 = spring(frame - 16);
+      const s3 = spring(frame - 30);
+      const s4 = spring(frame - 44);
+      const fo = interp(frame, [126, 145], [1, 0], easeInOutCubic);
+      document.getElementById("act-intro").style.opacity = fo;
+      document.getElementById("in-pill").style.transform = `translateY(${(1-s1)*45}px) scale(${0.86+0.14*s1})`;
+      document.getElementById("in-pill").style.opacity = clamp(s1, 0, 1);
+      document.getElementById("in-title").style.transform = `translateY(${(1-s2)*65}px) scale(${0.9+0.1*s2})`;
+      document.getElementById("in-title").style.opacity = clamp(s2, 0, 1);
+      document.getElementById("in-sub").style.transform = `translateY(${(1-s3)*45}px)`;
+      document.getElementById("in-sub").style.opacity = clamp(s3, 0, 1);
+      document.getElementById("in-chips").style.transform = `translateY(${(1-s4)*40}px)`;
+      document.getElementById("in-chips").style.opacity = clamp(s4, 0, 1);
+      return;
+    }
+
+    // ---------- ACT 2 - 5: REAL DESKTOP INTERACTION CLIPS ----------
+    if (actIdx >= 1 && actIdx <= 4) {
+      showOnly("act-desktop");
+      let clipDir, localF, maxLen, pillTxt, titleTxt, urlTxt, actTxt, c1t, c1b, c2t, c2b;
+
+      if (actIdx === 1) {
+        clipDir = "clip1_calculus"; localF = frame - CUTS.clip1Start; maxLen = CUTS.clip1Len;
+        document.getElementById("hud-top-right").textContent = "ACT 02 / 07 · CALCULUS LIVE";
+        pillTxt = "01 · 高等数学 B（上）实操";
+        titleTxt = "ε-δ 极限通道实时拖动 × 泰勒 1→9 阶点击逼近";
+        urlTxt = localF < 92 ? "aaconad.github.io/review/#/calculus/1/visual" : "aaconad.github.io/review/#/calculus/3/visual";
+        actTxt = localF < 92
+          ? "实时按住拖动 ε 误差滑块，见证极限走廊压窄与临界 N 跳变！"
+          : "连续点击 1 阶 → 3 阶 → 5 阶 → 7 阶 → 9 阶，看多项式紧贴 sin x！";
+        c1t = "直观几何破除抽象";
+        c1b = "紧扣齐民友第二版全 7 章，100% 规范 KaTeX 渲染，零 1/2 裸文本公式。";
+        c2t = "218 道分级真题 + 88 闯关";
+        c2b = "内置 7 大视觉实验室、速记卡片与武大历年高数真题解析。";
+      } else if (actIdx === 2) {
+        clipDir = "clip2_linalg"; localF = frame - CUTS.clip2Start; maxLen = CUTS.clip2Len;
+        document.getElementById("hud-top-right").textContent = "ACT 03 / 07 · LINEAR ALGEBRA LIVE";
+        pillTxt = "02 · 线性代数 A 实操";
+        titleTxt = "矩阵空间变换实时插值 × 奇异矩阵平面坍缩";
+        urlTxt = "aaconad.github.io/review/#/linalg/2/visual";
+        actTxt = localF < 82
+          ? "拖动变换插值滑块 0% ↔ 100%，直观看见矩阵如何剪切扭曲空间网格！"
+          : localF < 152
+            ? "点击切换「旋转 60°」「不等缩放」「奇异降维 (r=1)」预设矩阵！"
+            : "奇异矩阵 r=1 拖动插值：整个二维平面瞬间被压扁坍缩成 1D 直线！";
+        c1t = "矩阵即线性空间变换";
+        c1b = "覆盖胡新启教材全 5 章：行列式面积、初等变换、特征向量与二次型曲面。";
+        c2t = "216 道武大真题 + 60 闯关";
+        c2b = "每道大题均提供规范矩阵 LaTeX 分步推导与高频解题必杀技。";
+      } else if (actIdx === 3) {
+        clipDir = "clip3_python"; localF = frame - CUTS.clip3Start; maxLen = CUTS.clip3Len;
+        document.getElementById("hud-top-right").textContent = "ACT 04 / 07 · PYTHON ALGO LIVE";
+        pillTxt = "03 · Python 算法沙盒实操";
+        titleTxt = "快速排序柱状图实时演奏 × 切片内存步进拖动";
+        urlTxt = localF < 116 ? "aaconad.github.io/review/#/python/6/visual" : "aaconad.github.io/review/#/python/1/visual";
+        actTxt = localF < 116
+          ? "点击切换快排并按下「▶ 播放」，实时观赏枢轴划分与柱状交换动画！"
+          : "拖动切片 stop 滑块并点击步长 -1，秒懂正负下标与倒序切片！";
+        c1t = "12.26 首考冲刺全 6 章";
+        c1b = "切片内存/深浅拷贝、递归树、栈队列、二叉树遍历、图论与八大排序总表。";
+        c2t = "212 道读程算法题 + 72 闯关";
+        c2b = "深色代码块语法高亮 + O(n log n) 复杂度公式混排，精准击破高频坑点。";
+      } else {
+        clipDir = "clip4_eng_xigai"; localF = frame - CUTS.clip4Start; maxLen = CUTS.clip4Len;
+        document.getElementById("hud-top-right").textContent = "ACT 05 / 07 · ENGLISH & XIGAI LIVE";
+        pillTxt = "04 · 英语查词 & 习概挖空实操";
+        titleTxt = "实时敲词联想 + 五彩长难句 × 关键词点击逐个揭开";
+        urlTxt = localF < 110 ? "aaconad.github.io/review/#/english" : "aaconad.github.io/review/#/xigai";
+        actTxt = localF < 55
+          ? "点进查词框逐字键入 sustain，397 词离线词典毫秒级弹出释义！"
+          : localF < 110
+            ? "点击切入「重难句解析」，主谓宾定状补五彩色块结构一目了然！"
+            : "习概一键遮黑挖空 → 鼠标逐个点击黑块，金黄采分关键词啪啪弹出！";
+        c1t = "英语四级/慢班全生态";
+        c1b = "6 大题型 222 题 + 24 句长难句解剖 + 个人生词本离线持久化。";
+        c2t = "习概 & 军理主动回忆模式";
+        c2b = "专题挖空背诵、速记口诀、3D 翻转闪卡、单选自测与论述采分框架。";
+      }
+
+      const safeF = clamp(localF, 0, maxLen - 1);
+      await setImgSrc(liveImg, `live_clips/${clipDir}/f_${pad4(safeF)}.jpg`);
+
+      document.getElementById("desk-pill").textContent = pillTxt;
+      document.getElementById("desk-title").textContent = titleTxt;
+      document.getElementById("desk-url").textContent = urlTxt;
+      document.getElementById("desk-action-text").textContent = actTxt;
+      document.getElementById("desk-card1-title").textContent = c1t;
+      document.getElementById("desk-card1-body").textContent = c1b;
+      document.getElementById("desk-card2-title").textContent = c2t;
+      document.getElementById("desk-card2-body").textContent = c2b;
+
+      const sEnter = spring(localF, { damping: 14, stiffness: 110 });
+      const fadeOut = interp(localF, [maxLen - 14, maxLen], [1, 0], easeInOutCubic);
+      const breatheRotY = Math.sin(localF * 0.04) * 2.2;
+      const zoom = 0.96 + 0.04 * sEnter + Math.sin(localF * 0.03) * 0.012;
+
+      document.getElementById("act-desktop").style.opacity = clamp(sEnter, 0, 1) * fadeOut;
+      document.getElementById("desk-browser-wrap").style.transform =
+        `translateX(${(1 - sEnter) * -90}px) rotateY(${breatheRotY}deg) scale(${zoom})`;
+      document.getElementById("desk-side").style.transform = `translateX(${(1 - sEnter) * 90}px)`;
+      return;
+    }
+
+    // ---------- ACT 6: 390px MOBILE LIVE + NEON KPI WALL ----------
+    if (actIdx === 5) {
+      showOnly("act-mobile");
+      document.getElementById("hud-top-right").textContent = "ACT 06 / 07 · MOBILE & STATS";
+      const localF = frame - CUTS.mobileStart;
+      const mIdx = clamp(Math.floor(localF * 0.72), 0, 106);
+      await setImgSrc(mobileImg, `live_clips/clip5_mobile/f_${pad4(mIdx)}.jpg`);
+
+      const sPh = spring(localF - 4, { damping: 13, stiffness: 105 });
+      const sRt = spring(localF - 14, { damping: 14, stiffness: 105 });
+      const fo = interp(localF, [CUTS.mobileLen - 16, CUTS.mobileLen], [1, 0], easeInOutCubic);
+      const floatY = Math.sin(localF * 0.09) * 8;
+
+      document.getElementById("act-mobile").style.opacity = clamp(sPh, 0, 1) * fo;
+      document.getElementById("mob-phone-wrap").style.transform =
+        `translateY(${(1 - sPh) * 110 + floatY}px) rotate(${interp(localF, [0, 70], [4, -1.5], easeOutCubic)}deg) scale(${0.88 + 0.12 * sPh})`;
+      document.getElementById("mob-right").style.transform = `translateX(${(1 - sRt) * 85}px)`;
+      document.getElementById("mob-right").style.opacity = clamp(sRt, 0, 1);
+
+      const vals = [6, 18, 1124, 397];
+      const suf = ["", "", "+", "+"];
+      for (let i = 0; i < 4; i++) {
+        const kp = interp(localF, [14 + i * 8, 72 + i * 8], [0, 1], easeOutCubic);
+        document.getElementById("mkpi-v" + i).textContent = Math.round(vals[i] * kp).toLocaleString() + suf[i];
+      }
+      return;
+    }
+
+    // ---------- ACT 7: OUTRO CTA ----------
+    showOnly("act-outro");
+    document.getElementById("hud-top-right").textContent = "ACT 07 / 07 · LIVE SITE";
+    const localF = frame - CUTS.outroStart;
+    const s1 = spring(localF - 4);
+    const s2 = spring(localF - 14);
+    const s3 = spring(localF - 26);
+    const s4 = spring(localF - 38);
+    const pulse = 1 + Math.sin(Math.max(0, localF - 48) * 0.16) * 0.028;
+
+    document.getElementById("act-outro").style.opacity = interp(localF, [0, 14], [0, 1], easeOutCubic);
+    document.getElementById("out-pill").style.transform = `translateY(${(1 - s1) * 35}px)`;
+    document.getElementById("out-pill").style.opacity = clamp(s1, 0, 1);
+    document.getElementById("out-title").style.transform = `scale(${0.88 + 0.12 * s2})`;
+    document.getElementById("out-title").style.opacity = clamp(s2, 0, 1);
+    document.getElementById("out-slogan").style.transform = `translateY(${(1 - s3) * 30}px)`;
+    document.getElementById("out-slogan").style.opacity = clamp(s3, 0, 1);
+    document.getElementById("out-url").style.transform = `scale(${(0.84 + 0.16 * s4) * pulse})`;
+    document.getElementById("out-url").style.opacity = clamp(s4, 0, 1);
+    document.getElementById("out-sub").style.opacity = interp(localF, [48, 70], [0, 1], easeOutCubic);
+  };
+</script>
+</body>
+</html>
