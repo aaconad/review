@@ -24,16 +24,16 @@ export interface StudyTask {
 export const SUBJECTS_LIST: SubjectInfo[] = [
   {
     id: 'python',
-    name: 'Python 程序设计',
+    name: 'Python 数据结构与程序设计',
     shortName: 'Python',
-    subtitle: '数据结构、函数递归、文件读写与上机编程题冲刺（首场考试）',
-    textbook: '2026.12.26 08:30 开考',
-    status: 'plan',
+    subtitle: '全 6 章完整上线（首场考试冲刺）：切片内存/递归树/栈队列/二叉树/图论/排序交互实验室 + 212 道分级题库',
+    textbook: '2026.12.26 08:30 首场开考',
+    status: 'ready',
     accent: 'amber',
-    codeBadge: 'def review(plan): return [x for x in plan if x.mastered]',
+    codeBadge: '6 章算法可视化 · 212 道读程/算法题 + 72 闯关题',
     defaultExamDate: '2026-12-26',
     examTime: '08:30',
-    modules: ['考试倒计时追踪', '任务清单打卡', '番茄专注计时'],
+    modules: ['6 大算法可视化', '必备知识点', '代码解题模板', '60 张速记卡', '18 关闯关', '212 题实战库'],
   },
   {
     id: 'english',

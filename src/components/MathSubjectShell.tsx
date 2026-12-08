@@ -57,16 +57,27 @@ export interface SubjectProgressState {
   bookmarkedProblems: string[]
 }
 
+export interface SortingSummaryRow {
+  name: string
+  avg: string
+  worst: string
+  best: string
+  space: string
+  stable: string
+  note: string
+}
+
 interface MathSubjectShellProps {
-  subjectKey: 'calculus' | 'linalg'
+  subjectKey: 'calculus' | 'linalg' | 'python'
   subjectTitle: string
   textbookLabel: string
-  accent: 'blue' | 'indigo'
+  accent: 'blue' | 'indigo' | 'amber'
   chapters: MathChapterBundle[]
   allProblems: MathPracticeProblem[]
   activeChapterId: number
   activeTab: MathTabId
   progress: SubjectProgressState
+  sortingTable?: SortingSummaryRow[]
   renderVisualizer: (chapterId: number) => React.ReactNode
   onSelectChapter: (chapterId: number) => void
   onSelectTab: (tab: MathTabId) => void
@@ -281,6 +292,7 @@ export const MathSubjectShell: React.FC<MathSubjectShellProps> = ({
   activeChapterId,
   activeTab,
   progress,
+  sortingTable,
   renderVisualizer,
   onSelectChapter,
   onSelectTab,
@@ -330,12 +342,24 @@ export const MathSubjectShell: React.FC<MathSubjectShellProps> = ({
     setFocusIdx(0)
   }, [chapter.id, subjectKey])
 
-  const primaryBg = accent === 'indigo' ? 'bg-indigo-700' : 'bg-[#1E3A8A]'
-  const primaryText = accent === 'indigo' ? 'text-indigo-700' : 'text-[#1E3A8A]'
+  const primaryBg =
+    accent === 'indigo'
+      ? 'bg-indigo-700'
+      : accent === 'amber'
+        ? 'bg-amber-600'
+        : 'bg-[#1E3A8A]'
+  const primaryText =
+    accent === 'indigo'
+      ? 'text-indigo-700'
+      : accent === 'amber'
+        ? 'text-amber-700'
+        : 'text-[#1E3A8A]'
   const heroGradient =
     accent === 'indigo'
       ? 'from-indigo-800 via-indigo-700 to-slate-900'
-      : 'from-[#1E3A8A] via-[#1E40AF] to-[#172554]'
+      : accent === 'amber'
+        ? 'from-amber-700 via-amber-600 to-slate-900'
+        : 'from-[#1E3A8A] via-[#1E40AF] to-[#172554]'
 
   // 知识点过滤
   const filteredKnowledge = useMemo(() => {
@@ -629,6 +653,60 @@ export const MathSubjectShell: React.FC<MathSubjectShellProps> = ({
                           <td className="py-2.5 px-4 text-[#1E3A8A] font-semibold"><MathFormula tex={`\\sim\\; ${row.equiv}`} /></td>
                           <td className="py-2.5 px-4 text-slate-600">{row.higherOrder && <MathFormula tex={row.higherOrder} />}</td>
                           <td className="py-2.5 px-4 text-xs text-slate-600"><MathText text={row.note} /></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Python 第 6 章展示八大经典排序算法黄金速查表 */}
+          {subjectKey === 'python' && chapter.id === 6 && sortingTable && sortingTable.length > 0 && (
+            <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
+              <div className="px-5 py-4 bg-gradient-to-r from-amber-700 to-amber-600 text-white flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-amber-200 shrink-0" />
+                  <h3 className="font-bold text-sm sm:text-base">
+                    期末必背：八大经典排序算法时间/空间复杂度与稳定性黄金速查表
+                  </h3>
+                </div>
+                <button
+                  onClick={() => setShowEquivTable((v) => !v)}
+                  className="text-xs px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 shrink-0"
+                >
+                  {showEquivTable ? '收起' : '展开'}
+                </button>
+              </div>
+              {showEquivTable && (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs sm:text-sm min-w-[620px]">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-left text-xs text-slate-500">
+                        <th className="py-2.5 px-3.5">排序算法</th>
+                        <th className="py-2.5 px-3.5">平均时间</th>
+                        <th className="py-2.5 px-3.5">最坏时间</th>
+                        <th className="py-2.5 px-3.5">最好时间</th>
+                        <th className="py-2.5 px-3.5">空间</th>
+                        <th className="py-2.5 px-3.5">稳定性</th>
+                        <th className="py-2.5 px-3.5">核心要点</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {sortingTable.map((row, idx) => (
+                        <tr key={idx} className="hover:bg-amber-50/35">
+                          <td className="py-2.5 px-3.5 font-bold text-slate-900">{row.name}</td>
+                          <td className="py-2.5 px-3.5"><MathText text={row.avg} /></td>
+                          <td className="py-2.5 px-3.5"><MathText text={row.worst} /></td>
+                          <td className="py-2.5 px-3.5"><MathText text={row.best} /></td>
+                          <td className="py-2.5 px-3.5"><MathText text={row.space} /></td>
+                          <td className="py-2.5 px-3.5">
+                            <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${row.stable.includes('不') ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`}>
+                              {row.stable}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3.5 text-xs text-slate-600"><MathText text={row.note} /></td>
                         </tr>
                       ))}
                     </tbody>

@@ -32,6 +32,8 @@ import { MathFormula, MathText } from './MathText'
 import type { MathTabId } from './MathSubjectShell'
 
 export interface HomeDashboardStats {
+  pythonSolved: number
+  pythonTotal: number
   calculusSolved: number
   calculusTotal: number
   linalgSolved: number
@@ -44,6 +46,7 @@ export interface HomeDashboardStats {
 
 interface ReviewHomeProps {
   stats: HomeDashboardStats
+  onOpenPython: (tab?: MathTabId) => void
   onOpenCalculus: (tab?: MathTabId) => void
   onOpenLinalg: (tab?: MathTabId) => void
   onOpenEnglish: () => void
@@ -101,6 +104,7 @@ const ACCENT_STYLES: Record<
 
 export const ReviewHome: React.FC<ReviewHomeProps> = ({
   stats,
+  onOpenPython,
   onOpenCalculus,
   onOpenLinalg,
   onOpenEnglish,
@@ -214,15 +218,21 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
           <div className="space-y-2.5 max-w-2xl">
             <div className="inline-flex items-center gap-2 text-xs font-semibold bg-white/15 backdrop-blur-sm border border-white/15 px-3 py-1 rounded-full text-blue-100">
               <Flame className="w-3.5 h-3.5 text-amber-300" />
-              <span>6 门期末考试日程已同步 · 高数 / 线代 / 英语三科全上线</span>
+              <span>6 门期末考试日程已同步 · Python / 英语 / 高数 / 线代四科全上线</span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
               期末冲刺总控台 · 可视化理解与 {stats.totalAllQuestions}+ 真题实战
             </h2>
             <p className="text-xs sm:text-sm text-blue-100/90 leading-relaxed">
-              高数全 7 章、线代全 5 章、大学英语 6 大题型（含快捷查词/生词本/长难句解剖）全面就绪，手机桌面随时刷题。
+              Python 6 章算法可视化、高数全 7 章、线代全 5 章、大学英语 6 大题型全面就绪，手机桌面随时刷题。
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                onClick={() => onOpenPython('visual')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold shadow-sm hover:bg-amber-300 transition"
+              >
+                Python (6章·首考) <ArrowRight className="w-3.5 h-3.5" />
+              </button>
               <button
                 onClick={() => onOpenCalculus('visual')}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-[#1E3A8A] text-xs sm:text-sm font-bold shadow-sm hover:bg-blue-50 transition"
@@ -268,6 +278,16 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
         {/* 4 宫格总进度看板 */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 mt-5 pt-5 border-t border-white/15">
           <button
+            onClick={() => onOpenPython('practice')}
+            className="text-left bg-white/10 hover:bg-white/15 rounded-2xl p-3 sm:p-3.5 transition"
+          >
+            <div className="text-[11px] text-amber-200">Python 已刷题（首考）</div>
+            <div className="text-lg sm:text-xl font-bold mt-0.5">
+              {stats.pythonSolved}
+              <span className="text-xs font-normal text-blue-200"> / {stats.pythonTotal}</span>
+            </div>
+          </button>
+          <button
             onClick={() => onOpenCalculus('practice')}
             className="text-left bg-white/10 hover:bg-white/15 rounded-2xl p-3 sm:p-3.5 transition"
           >
@@ -291,20 +311,10 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
             onClick={onOpenEnglish}
             className="text-left bg-white/10 hover:bg-white/15 rounded-2xl p-3 sm:p-3.5 transition"
           >
-            <div className="text-[11px] text-blue-200">大学英语已刷题</div>
+            <div className="text-[11px] text-blue-200">英语已刷 / 生词本</div>
             <div className="text-lg sm:text-xl font-bold mt-0.5">
-              {stats.englishSolved}
-              <span className="text-xs font-normal text-blue-200"> / {stats.englishTotal}</span>
-            </div>
-          </button>
-          <button
-            onClick={onOpenEnglish}
-            className="text-left bg-white/10 hover:bg-white/15 rounded-2xl p-3 sm:p-3.5 transition"
-          >
-            <div className="text-[11px] text-blue-200">个人生词本收藏</div>
-            <div className="text-lg sm:text-xl font-bold mt-0.5 flex items-center gap-1.5">
-              {stats.vocabCount}
-              <span className="text-xs font-normal text-blue-200">词</span>
+              {stats.englishSolved}/{stats.englishTotal}
+              <span className="text-xs font-normal text-amber-200 ml-1.5">({stats.vocabCount}词)</span>
             </div>
           </button>
         </div>
@@ -326,7 +336,8 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
               <div
                 key={subject.id}
                 onClick={() => {
-                  if (subject.id === 'calculus') onOpenCalculus('visual')
+                  if (subject.id === 'python') onOpenPython('visual')
+                  else if (subject.id === 'calculus') onOpenCalculus('visual')
                   else if (subject.id === 'linalg') onOpenLinalg('visual')
                   else if (subject.id === 'english') onOpenEnglish()
                 }}
@@ -367,7 +378,7 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
             期末复习学科入口（仅含本学期必考 6 科）
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            高数 B 上、线性代数 A、大学英语均已全量上线且每科配备 200+ 题库
+            Python、大学英语、高数 B 上、线性代数 A 四大主科均已全量上线且每科配备 200+ 题库
           </p>
         </div>
 
@@ -449,6 +460,35 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
                     ))}
                   </div>
                 </div>
+
+                {sub.id === 'python' && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t border-slate-100">
+                    <button
+                      onClick={() => onOpenPython('visual')}
+                      className="inline-flex items-center justify-center gap-1 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold hover:bg-amber-700"
+                    >
+                      <Activity className="w-3.5 h-3.5" /> 算法实验
+                    </button>
+                    <button
+                      onClick={() => onOpenPython('practice')}
+                      className="inline-flex items-center justify-center gap-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700"
+                    >
+                      <FileCheck2 className="w-3.5 h-3.5" /> {stats.pythonTotal}题库
+                    </button>
+                    <button
+                      onClick={() => onOpenPython('flashcards')}
+                      className="inline-flex items-center justify-center gap-1 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" /> 速记卡
+                    </button>
+                    <button
+                      onClick={() => onOpenPython('quest')}
+                      className="inline-flex items-center justify-center gap-1 py-2 rounded-xl bg-slate-900 text-amber-300 text-xs font-bold"
+                    >
+                      <Swords className="w-3.5 h-3.5" /> 18关闯关
+                    </button>
+                  </div>
+                )}
 
                 {sub.id === 'calculus' && (
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t border-slate-100">

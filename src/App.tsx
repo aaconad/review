@@ -3,10 +3,12 @@ import {
   ArrowLeft,
   BookA,
   Calculator,
+  Code2,
   GraduationCap,
   Grid2x2,
   Home,
 } from 'lucide-react'
+import { ALL_PYTHON_PROBLEMS, PYTHON_CHAPTERS, PYTHON_SORTING_SUMMARY } from './data/python'
 import { ALL_CALCULUS_PROBLEMS, CALCULUS_CHAPTERS } from './data/calculus'
 import { ALL_LINALG_PROBLEMS, LINALG_CHAPTERS } from './data/linalg'
 import {
@@ -16,6 +18,7 @@ import {
   ENGLISH_CHAPTERS,
   GRAMMAR_POINTS,
 } from './data/english'
+import { PythonVisualLabs } from './components/visualizers/PythonVisualLabs'
 import { CalculusVisualLabs } from './components/visualizers/CalculusVisualLabs'
 import { LinearAlgebraVisualLabs } from './components/visualizers/LinearAlgebraVisualLabs'
 import {
@@ -29,7 +32,7 @@ import {
 } from './components/EnglishSubjectView'
 import { ReviewHome } from './components/ReviewHome'
 
-type PageKey = 'home' | 'calculus' | 'linalg' | 'english'
+type PageKey = 'home' | 'python' | 'calculus' | 'linalg' | 'english'
 
 interface RouteState {
   page: PageKey
@@ -38,6 +41,7 @@ interface RouteState {
 }
 
 interface AllStoredData {
+  python: SubjectProgressState
   calculus: SubjectProgressState
   linalg: SubjectProgressState
   englishSolved: string[]
@@ -45,7 +49,7 @@ interface AllStoredData {
   vocabBook: VocabBookEntry[]
 }
 
-const STORAGE_KEY = 'whu-review-hub-v2'
+const STORAGE_KEY = 'whu-review-hub-v3'
 
 const EMPTY_MATH_PROGRESS: SubjectProgressState = {
   masteredKnowledge: [],
@@ -56,6 +60,7 @@ const EMPTY_MATH_PROGRESS: SubjectProgressState = {
 }
 
 const DEFAULT_STORE: AllStoredData = {
+  python: EMPTY_MATH_PROGRESS,
   calculus: EMPTY_MATH_PROGRESS,
   linalg: EMPTY_MATH_PROGRESS,
   englishSolved: [],
@@ -96,11 +101,15 @@ function parseHash(): RouteState {
   if (!hash) return { page: 'home', chapterId: 1, tab: 'visual' }
   const parts = hash.split('/')
   const page = parts[0]
-  if (page === 'calculus' || page === 'linalg') {
-    const maxCh = page === 'calculus' ? CALCULUS_CHAPTERS.length : LINALG_CHAPTERS.length
+  if (page === 'python' || page === 'calculus' || page === 'linalg') {
+    const maxCh =
+      page === 'python'
+        ? PYTHON_CHAPTERS.length
+        : page === 'calculus'
+          ? CALCULUS_CHAPTERS.length
+          : LINALG_CHAPTERS.length
     const p1 = parts[1]
     const p2 = parts[2]
-    // 兼容旧链接 #/calculus/practice
     if (p1 && VALID_TABS.includes(p1 as MathTabId)) {
       return { page, chapterId: 1, tab: p1 as MathTabId }
     }
@@ -122,24 +131,16 @@ function buildHash(r: RouteState): string {
 
 function loadStore(): AllStoredData {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('whu-review-hub-v2')
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<AllStoredData>
       return {
+        python: { ...EMPTY_MATH_PROGRESS, ...(parsed.python || {}) },
         calculus: { ...EMPTY_MATH_PROGRESS, ...(parsed.calculus || {}) },
         linalg: { ...EMPTY_MATH_PROGRESS, ...(parsed.linalg || {}) },
         englishSolved: parsed.englishSolved || [],
         englishBookmarked: parsed.englishBookmarked || [],
         vocabBook: parsed.vocabBook || DEFAULT_STORE.vocabBook,
-      }
-    }
-    // 兼容迁移 v1 高数进度
-    const legacyRaw = localStorage.getItem('calculus-visual-hub-ch1-v1')
-    if (legacyRaw) {
-      const legacy = JSON.parse(legacyRaw) as Partial<SubjectProgressState>
-      return {
-        ...DEFAULT_STORE,
-        calculus: { ...EMPTY_MATH_PROGRESS, ...legacy },
       }
     }
   } catch {
@@ -179,7 +180,7 @@ export function App() {
   }
 
   const toggleMathProgress = (
-    subject: 'calculus' | 'linalg',
+    subject: 'python' | 'calculus' | 'linalg',
     field: 'masteredKnowledge' | 'knownFlashcards' | 'solvedProblems' | 'bookmarkedProblems',
     id: string,
   ) => {
@@ -191,7 +192,11 @@ export function App() {
     })
   }
 
-  const saveMathQuestScore = (subject: 'calculus' | 'linalg', questId: string, score: number) => {
+  const saveMathQuestScore = (
+    subject: 'python' | 'calculus' | 'linalg',
+    questId: string,
+    score: number,
+  ) => {
     setStore((prev) => ({
       ...prev,
       [subject]: {
@@ -239,6 +244,8 @@ export function App() {
 
   const homeStats = useMemo(
     () => ({
+      pythonSolved: store.python.solvedProblems.length,
+      pythonTotal: ALL_PYTHON_PROBLEMS.length,
       calculusSolved: store.calculus.solvedProblems.length,
       calculusTotal: ALL_CALCULUS_PROBLEMS.length,
       linalgSolved: store.linalg.solvedProblems.length,
@@ -247,7 +254,10 @@ export function App() {
       englishTotal: ALL_ENGLISH_QUESTIONS.length,
       vocabCount: store.vocabBook.length,
       totalAllQuestions:
-        ALL_CALCULUS_PROBLEMS.length + ALL_LINALG_PROBLEMS.length + ALL_ENGLISH_QUESTIONS.length,
+        ALL_PYTHON_PROBLEMS.length +
+        ALL_CALCULUS_PROBLEMS.length +
+        ALL_LINALG_PROBLEMS.length +
+        ALL_ENGLISH_QUESTIONS.length,
     }),
     [store],
   )
@@ -255,20 +265,24 @@ export function App() {
   const headerTitle =
     route.page === 'home'
       ? '大一期末复习总控台'
-      : route.page === 'calculus'
-        ? '高等数学 B（上）视觉实验室'
-        : route.page === 'linalg'
-          ? '线性代数 A 几何实验室'
-          : '大学英语 · 词汇语法刷题馆'
+      : route.page === 'python'
+        ? 'Python 数据结构与算法实验室'
+        : route.page === 'calculus'
+          ? '高等数学 B（上）视觉实验室'
+          : route.page === 'linalg'
+            ? '线性代数 A 几何实验室'
+            : '大学英语 · 词汇语法刷题馆'
 
   const headerSub =
     route.page === 'home'
-      ? '6 科真实日程 · 三科 650+ 全真题库'
-      : route.page === 'calculus'
-        ? '齐民友·第二版（上册）全 7 章'
-        : route.page === 'linalg'
-          ? '胡新启·杨志坚 全 5 章'
-          : '大一上慢班期末 & 历年四级全题型'
+      ? `6 科真实日程 · 四科 ${homeStats.totalAllQuestions}+ 全真题库`
+      : route.page === 'python'
+        ? '12.26 首考冲刺 · 全 6 章算法可视化'
+        : route.page === 'calculus'
+          ? '齐民友·第二版（上册）全 7 章'
+          : route.page === 'linalg'
+            ? '胡新启·杨志坚 全 5 章'
+            : '大一上慢班期末 & 历年四级全题型'
 
   return (
     <div className="min-h-screen bg-[#FAF8F4] bg-math-grid text-[#182230] flex flex-col overflow-x-hidden">
@@ -294,6 +308,7 @@ export function App() {
           <div className="hidden md:flex items-center gap-1.5">
             {([
               { key: 'home', label: '总控台', icon: <Home className="w-3.5 h-3.5" />, cls: 'bg-[#1E3A8A]' },
+              { key: 'python', label: `Python (${ALL_PYTHON_PROBLEMS.length})`, icon: <Code2 className="w-3.5 h-3.5" />, cls: 'bg-amber-600' },
               { key: 'calculus', label: `高数 (${ALL_CALCULUS_PROBLEMS.length})`, icon: <Calculator className="w-3.5 h-3.5" />, cls: 'bg-[#1E3A8A]' },
               { key: 'linalg', label: `线代 (${ALL_LINALG_PROBLEMS.length})`, icon: <Grid2x2 className="w-3.5 h-3.5" />, cls: 'bg-indigo-700' },
               { key: 'english', label: `英语 (${ALL_ENGLISH_QUESTIONS.length})`, icon: <BookA className="w-3.5 h-3.5" />, cls: 'bg-rose-600' },
@@ -334,9 +349,30 @@ export function App() {
         {route.page === 'home' && (
           <ReviewHome
             stats={homeStats}
+            onOpenPython={(tab = 'visual') => navigate({ page: 'python', chapterId: 1, tab })}
             onOpenCalculus={(tab = 'visual') => navigate({ page: 'calculus', chapterId: 1, tab })}
             onOpenLinalg={(tab = 'visual') => navigate({ page: 'linalg', chapterId: 1, tab })}
             onOpenEnglish={() => navigate({ page: 'english', chapterId: 1, tab: 'visual' })}
+          />
+        )}
+
+        {route.page === 'python' && (
+          <MathSubjectShell
+            subjectKey="python"
+            subjectTitle="Python 数据结构与程序设计"
+            textbookLabel="全 6 章算法可视化 · 12.26 08:30 首考冲刺"
+            accent="amber"
+            chapters={PYTHON_CHAPTERS}
+            allProblems={ALL_PYTHON_PROBLEMS}
+            activeChapterId={route.chapterId}
+            activeTab={route.tab}
+            progress={store.python}
+            sortingTable={PYTHON_SORTING_SUMMARY}
+            renderVisualizer={(chId) => <PythonVisualLabs chapterId={chId} />}
+            onSelectChapter={(chId) => navigate({ page: 'python', chapterId: chId, tab: route.tab })}
+            onSelectTab={(tab) => navigate({ page: 'python', chapterId: route.chapterId, tab })}
+            onToggleProgress={(field, id) => toggleMathProgress('python', field, id)}
+            onSaveQuestScore={(qid, score) => saveMathQuestScore('python', qid, score)}
           />
         )}
 
@@ -401,23 +437,24 @@ export function App() {
       <footer className="hidden md:block border-t border-slate-200/80 bg-white/70 mt-6">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <span>
-            大一期末可视化复习平台 · 高数 {ALL_CALCULUS_PROBLEMS.length} 题 + 线代 {ALL_LINALG_PROBLEMS.length} 题 + 英语 {ALL_ENGLISH_QUESTIONS.length} 题 · KaTeX 标准排版
+            大一期末可视化复习平台 · Python {ALL_PYTHON_PROBLEMS.length} 题 + 高数 {ALL_CALCULUS_PROBLEMS.length} 题 + 线代 {ALL_LINALG_PROBLEMS.length} 题 + 英语 {ALL_ENGLISH_QUESTIONS.length} 题
           </span>
           <span>刷题进度、生词本与复习计划自动保存于本地</span>
         </div>
       </footer>
 
-      {/* 移动端底部 4 键原生导航栏 */}
+      {/* 移动端底部 5 键原生导航栏 */}
       <nav
         aria-label="移动端学科导航"
         className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_20px_rgba(15,23,42,0.06)] pb-safe"
       >
-        <div className="grid grid-cols-4 px-2 pt-1.5">
+        <div className="grid grid-cols-5 px-1 pt-1.5">
           {([
             { key: 'home', label: '总控台', icon: <Home className="w-5 h-5" />, activeCls: 'text-[#1E3A8A]' },
-            { key: 'calculus', label: '高数 7章', icon: <Calculator className="w-5 h-5" />, activeCls: 'text-[#1E3A8A]' },
-            { key: 'linalg', label: '线代 5章', icon: <Grid2x2 className="w-5 h-5" />, activeCls: 'text-indigo-700' },
-            { key: 'english', label: '大学英语', icon: <BookA className="w-5 h-5" />, activeCls: 'text-rose-600' },
+            { key: 'python', label: 'Python', icon: <Code2 className="w-5 h-5" />, activeCls: 'text-amber-600' },
+            { key: 'calculus', label: '高数', icon: <Calculator className="w-5 h-5" />, activeCls: 'text-[#1E3A8A]' },
+            { key: 'linalg', label: '线代', icon: <Grid2x2 className="w-5 h-5" />, activeCls: 'text-indigo-700' },
+            { key: 'english', label: '英语', icon: <BookA className="w-5 h-5" />, activeCls: 'text-rose-600' },
           ] as const).map((item) => {
             const active = route.page === item.key
             return (
