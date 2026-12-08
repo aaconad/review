@@ -40,6 +40,7 @@ import type {
 } from '../types/learning'
 import { EQUIV_INFINITESIMALS } from '../data/ch1Knowledge'
 import { MathFormula, MathText } from './MathText'
+import { DragScrollRow } from './DragScrollRow'
 
 export type MathTabId =
   | 'visual'
@@ -440,7 +441,7 @@ export const MathSubjectShell: React.FC<MathSubjectShellProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        <DragScrollRow innerClassName="flex items-center gap-1.5 pb-0.5 px-1">
           {chapters.map((ch) => {
             const active = ch.id === chapter.id
             const solvedInCh = ch.problems.filter((p) => progress.solvedProblems.includes(p.id)).length
@@ -464,7 +465,7 @@ export const MathSubjectShell: React.FC<MathSubjectShellProps> = ({
               </button>
             )
           })}
-        </div>
+        </DragScrollRow>
       </div>
 
       {/* 本章 Hero 横幅（刷题页隐藏以节省空间） */}

@@ -35,7 +35,7 @@ import {
   type VocabBookEntry,
 } from './components/EnglishSubjectView'
 import { HumanitiesSubjectView } from './components/HumanitiesSubjectView'
-import { ReviewHome } from './components/ReviewHome'
+import { ReviewHome, type DailyStudyCard } from './components/ReviewHome'
 
 type PageKey = 'home' | 'python' | 'calculus' | 'linalg' | 'english' | 'xigai' | 'military'
 
@@ -53,8 +53,11 @@ interface AllStoredData {
   englishBookmarked: string[]
   xigaiSolved: string[]
   xigaiBookmarked: string[]
+  xigaiKnownCards: string[]
   militarySolved: string[]
   militaryBookmarked: string[]
+  militaryKnownCards: string[]
+  englishKnownCards: string[]
   vocabBook: VocabBookEntry[]
 }
 
@@ -76,8 +79,11 @@ const DEFAULT_STORE: AllStoredData = {
   englishBookmarked: [],
   xigaiSolved: [],
   xigaiBookmarked: [],
+  xigaiKnownCards: [],
   militarySolved: [],
   militaryBookmarked: [],
+  militaryKnownCards: [],
+  englishKnownCards: [],
   vocabBook: [
     {
       word: 'inevitable',
@@ -155,8 +161,11 @@ function loadStore(): AllStoredData {
         englishBookmarked: parsed.englishBookmarked || [],
         xigaiSolved: parsed.xigaiSolved || [],
         xigaiBookmarked: parsed.xigaiBookmarked || [],
+        xigaiKnownCards: parsed.xigaiKnownCards || [],
         militarySolved: parsed.militarySolved || [],
         militaryBookmarked: parsed.militaryBookmarked || [],
+        militaryKnownCards: parsed.militaryKnownCards || [],
+        englishKnownCards: parsed.englishKnownCards || [],
         vocabBook: parsed.vocabBook || DEFAULT_STORE.vocabBook,
       }
     }
@@ -227,10 +236,13 @@ export function App() {
     field:
       | 'englishSolved'
       | 'englishBookmarked'
+      | 'englishKnownCards'
       | 'xigaiSolved'
       | 'xigaiBookmarked'
+      | 'xigaiKnownCards'
       | 'militarySolved'
-      | 'militaryBookmarked',
+      | 'militaryBookmarked'
+      | 'militaryKnownCards',
     id: string,
   ) => {
     setStore((prev) => {
@@ -293,6 +305,179 @@ export function App() {
     }),
     [store],
   )
+
+  // 聚合全 6 科碎片抽考池并与各科实时复习进度、章节推进和生词本保持双向同步
+  const dailyCardsPool: DailyStudyCard[] = useMemo(() => {
+    const cards: DailyStudyCard[] = []
+
+    // 辅助：计算某学科当前正在推进的“活跃章节号”（优先已刷题但未全掌握的章节，否则第 1 章）
+    const getActiveChapterId = (
+      chapters: typeof PYTHON_CHAPTERS,
+      prog: SubjectProgressState,
+    ) => {
+      let best = chapters[0]?.id ?? 1
+      for (const ch of chapters) {
+        const solvedInCh = ch.problems.filter((p) => prog.solvedProblems.includes(p.id)).length
+        const knownInCh = ch.flashcards.filter((c) => prog.knownFlashcards.includes(c.id)).length
+        if (solvedInCh > 0 && knownInCh < ch.flashcards.length) {
+          best = ch.id
+        }
+      }
+      return best
+    }
+
+    const pyActiveCh = getActiveChapterId(PYTHON_CHAPTERS, store.python)
+    for (const ch of PYTHON_CHAPTERS) {
+      for (const fc of ch.flashcards) {
+        const mastered = store.python.knownFlashcards.includes(fc.id)
+        const isCurCh = ch.id === pyActiveCh
+        cards.push({
+          id: `py:${fc.id}`,
+          rawId: fc.id,
+          subjectId: 'python',
+          subjectLabel: 'Python',
+          chapterLabel: `${ch.code} · ${fc.category}`,
+          front: fc.frontBody,
+          back: fc.backBody,
+          mastered,
+          syncScore: (mastered ? 10 : 95) + (isCurCh ? 25 : 0),
+          syncReason: isCurCh ? `同步进度 · Python 首考${ch.code}` : `Python · ${ch.code}`,
+          isMathText: true,
+        })
+      }
+    }
+
+    // 大学英语：优先同步个人生词本未掌握词 + 精选句法语法卡
+    for (const v of store.vocabBook) {
+      cards.push({
+        id: `en-vocab:${v.word}`,
+        rawId: v.word,
+        subjectId: 'english',
+        subjectLabel: '大学英语',
+        chapterLabel: `生词本 · ${v.pos || '词汇'}`,
+        front: `【生词本自测】请说出单词 **${v.word}** ${v.phonetic ? `(${v.phonetic})` : ''} 的核心中文释义与用法`,
+        back: `**${v.word}** ${v.pos} ${v.meaning}${v.example ? `\n例句：${v.example}` : ''}`,
+        mastered: v.mastered,
+        syncScore: v.mastered ? 15 : 115,
+        syncReason: v.mastered ? '英语生词本（已掌握）' : '同步自我的生词本（待强化）',
+        isMathText: true,
+      })
+    }
+    for (const gp of GRAMMAR_POINTS) {
+      const mastered = store.englishKnownCards.includes(gp.id)
+      cards.push({
+        id: `en-gram:${gp.id}`,
+        rawId: gp.id,
+        subjectId: 'english',
+        subjectLabel: '大学英语',
+        chapterLabel: `句法 · ${gp.category}`,
+        front: `【四级句法】${gp.title}\n核心结构：\`${gp.formula}\``,
+        back: `${gp.explanation}\n✓ 范例：${gp.rightExample}\n提分点：${gp.cet4Tip}`,
+        mastered,
+        syncScore: mastered ? 10 : 88,
+        syncReason: '同步英语 01.04 考纲句法',
+        isMathText: true,
+      })
+    }
+
+    const calcActiveCh = getActiveChapterId(CALCULUS_CHAPTERS, store.calculus)
+    for (const ch of CALCULUS_CHAPTERS) {
+      for (const fc of ch.flashcards) {
+        const mastered = store.calculus.knownFlashcards.includes(fc.id)
+        const isCurCh = ch.id === calcActiveCh
+        cards.push({
+          id: `calc:${fc.id}`,
+          rawId: fc.id,
+          subjectId: 'calculus',
+          subjectLabel: '高数 B 上',
+          chapterLabel: `${ch.code} · ${fc.category}`,
+          front: fc.frontBody,
+          back: fc.backBody,
+          mastered,
+          syncScore: (mastered ? 10 : 84) + (isCurCh ? 22 : 0),
+          syncReason: isCurCh ? `同步进度 · 高数${ch.code}` : `高数 B 上 · ${ch.code}`,
+          isMathText: true,
+        })
+      }
+    }
+
+    for (const fc of XIGAI_DATA.flashcards) {
+      const mastered = store.xigaiKnownCards.includes(fc.id)
+      cards.push({
+        id: `xigai:${fc.id}`,
+        rawId: fc.id,
+        subjectId: 'xigai',
+        subjectLabel: '习概',
+        chapterLabel: `专题 · ${fc.tag}`,
+        front: fc.front,
+        back: fc.back,
+        mastered,
+        syncScore: (mastered ? 8 : 78) + (store.xigaiSolved.length > 0 ? 10 : 0),
+        syncReason: '同步习概核心背诵专题',
+        isMathText: false,
+      })
+    }
+
+    for (const fc of MILITARY_DATA.flashcards) {
+      const mastered = store.militaryKnownCards.includes(fc.id)
+      cards.push({
+        id: `mil:${fc.id}`,
+        rawId: fc.id,
+        subjectId: 'military',
+        subjectLabel: '军理',
+        chapterLabel: `模块 · ${fc.tag}`,
+        front: fc.front,
+        back: fc.back,
+        mastered,
+        syncScore: (mastered ? 8 : 74) + (store.militarySolved.length > 0 ? 10 : 0),
+        syncReason: '同步军事理论核心考点',
+        isMathText: false,
+      })
+    }
+
+    const laActiveCh = getActiveChapterId(LINALG_CHAPTERS, store.linalg)
+    for (const ch of LINALG_CHAPTERS) {
+      for (const fc of ch.flashcards) {
+        const mastered = store.linalg.knownFlashcards.includes(fc.id)
+        const isCurCh = ch.id === laActiveCh
+        cards.push({
+          id: `la:${fc.id}`,
+          rawId: fc.id,
+          subjectId: 'linalg',
+          subjectLabel: '线代 A',
+          chapterLabel: `${ch.code} · ${fc.category}`,
+          front: fc.frontBody,
+          back: fc.backBody,
+          mastered,
+          syncScore: (mastered ? 10 : 72) + (isCurCh ? 20 : 0),
+          syncReason: isCurCh ? `同步进度 · 线代${ch.code}` : `线代 A · ${ch.code}`,
+          isMathText: true,
+        })
+      }
+    }
+
+    return cards
+  }, [store])
+
+  const handleToggleDailyCardMastered = (card: DailyStudyCard) => {
+    if (card.subjectId === 'python') {
+      toggleMathProgress('python', 'knownFlashcards', card.rawId)
+    } else if (card.subjectId === 'calculus') {
+      toggleMathProgress('calculus', 'knownFlashcards', card.rawId)
+    } else if (card.subjectId === 'linalg') {
+      toggleMathProgress('linalg', 'knownFlashcards', card.rawId)
+    } else if (card.subjectId === 'english') {
+      if (card.id.startsWith('en-vocab:')) {
+        toggleVocabMastered(card.rawId)
+      } else {
+        toggleListField('englishKnownCards', card.rawId)
+      }
+    } else if (card.subjectId === 'xigai') {
+      toggleListField('xigaiKnownCards', card.rawId)
+    } else if (card.subjectId === 'military') {
+      toggleListField('militaryKnownCards', card.rawId)
+    }
+  }
 
   const headerTitle =
     route.page === 'home'
@@ -391,6 +576,8 @@ export function App() {
         {route.page === 'home' && (
           <ReviewHome
             stats={homeStats}
+            dailyCards={dailyCardsPool}
+            onToggleDailyCardMastered={handleToggleDailyCardMastered}
             onOpenPython={(tab = 'visual') => navigate({ page: 'python', chapterId: 1, tab })}
             onOpenCalculus={(tab = 'visual') => navigate({ page: 'calculus', chapterId: 1, tab })}
             onOpenLinalg={(tab = 'visual') => navigate({ page: 'linalg', chapterId: 1, tab })}
