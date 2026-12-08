@@ -215,7 +215,7 @@ def build():
         ("6 门全覆盖", "按真实开考日历排序", C_NAVY),
         ("18 大实验室", "高数7 + 线代5 + Python6", C_BLUE),
         ("1,124 道题", "904 分级大题 + 220 闯关", C_EMERALD),
-        ("397 词离线库", "划词速查 + 个人生词本", C_ROSE),
+        ("7,500+ 词典", "日常全覆盖 + 四六级高亮", C_ROSE),
     ]
     for i, (big, sub, col) in enumerate(stats_cards):
         x = Inches(0.65 + i * 3.06)
@@ -229,7 +229,7 @@ def build():
         ("12.26 首考 · Python 数据结构与程序设计", C_AMBER,
          "全 6 章算法沙盒（切片/递归/栈队列/二叉树/图/排序）+ 八大排序速查表 + 212 实战题 + 72 闯关题"),
         ("01.04 · 大学英语（大一上慢班 & 四级）", C_ROSE,
-         "6 大题型分章训练 + 222 道真题 + 397 词快捷查词浮窗 + 个人生词本 + 24 句长难句五彩解剖"),
+         "15 题 AI 男女声四级标准听力（全真考场模式）+ 7,500+ 日常/四六级离线词典 & 四六级高亮 + 222 题 + 重难句解剖"),
         ("01.06 · 高等数学 B（上）齐民友第二版", C_NAVY,
          "全 7 章交互几何实验室（ε-δ、导数切线、泰勒展开、黎曼和、旋转体、方向场）+ 218 真题 + 88 闯关"),
         ("01.08 · 习概（国家统编教材）", C_RED,
@@ -300,21 +300,21 @@ def build():
         add_text(s5, Inches(8.72), y + Inches(0.56), Inches(3.82), Inches(0.92), d, size=11.8, color=C_SLATE, line_spacing=1.28)
 
     # ==========================================================
-    # P6 核心亮点③：大学英语全生态 & 思政军理交互挖空
+    # P6 核心亮点③：AI 男女声四级听力 + 四六级高亮 & 思政军理交互挖空
     # ==========================================================
     s6 = prs.slides.add_slide(blank)
-    add_header_footer(s6, 6, TOTAL, "05 · 核心亮点三：语言与人文速记", "英语长难句五彩解剖 + 思政军理关键词一键挖空主动回忆")
+    add_header_footer(s6, 6, TOTAL, "05 · 核心亮点三：AI 听力与人文速记", "AI 男女分角色四级考场听力 + 万词四六级高亮 × 思政挖空")
 
-    add_image_fit(s6, ASSETS / "05_english_sentences.png", Inches(0.65), Inches(1.52), Inches(5.90), Inches(3.78), add_frame=True)
+    add_image_fit(s6, ASSETS / "05b_english_listening.png", Inches(0.65), Inches(1.52), Inches(5.90), Inches(3.78), add_frame=True)
     add_image_fit(s6, ASSETS / "06_xigai_cloze.png", Inches(6.78), Inches(1.52), Inches(5.90), Inches(3.78), add_frame=True)
 
     # 左下说明
     add_rect(s6, Inches(0.65), Inches(5.46), Inches(5.90), Inches(1.38), C_WHITE, C_BORDER, radius=True)
-    add_text(s6, Inches(0.88), Inches(5.58), Inches(5.45), Inches(0.36), "大学英语 · 四级与期末一体化学习生态", size=14.5, bold=True, color=C_ROSE)
+    add_text(s6, Inches(0.88), Inches(5.58), Inches(5.45), Inches(0.36), "大学英语 · AI 四级听力考场 & 7,500+ 四六级高亮词典", size=14.2, bold=True, color=C_ROSE)
     add_text(s6, Inches(0.88), Inches(5.96), Inches(5.45), Inches(0.78),
-             "• 24 句高频长难句按主/谓/宾/状语/从句色块解剖并附写作仿写模板\n"
-             "• 内置 397 词离线快捷查词与一键加入个人生词本，222 道全题型训练",
-             size=11.8, color=C_SLATE, line_spacing=1.3)
+             "• 神经 AI 男女分角色语音（~125 WPM 四级标准），全真隐原文考场模式\n"
+             "• 7,500+ 日常词典 + 在线兜底，正文自动标注 CET-4/CET-6 词汇，点词秒查",
+             size=11.6, color=C_SLATE, line_spacing=1.3)
 
     # 右下说明
     add_rect(s6, Inches(6.78), Inches(5.46), Inches(5.90), Inches(1.38), C_WHITE, C_BORDER, radius=True)
@@ -356,7 +356,7 @@ def build():
     tools = [
         ("● 真实考试日历与倒计时", "精确到开考时刻（12.26 Python 首考至 01.13 线代），点击日期可自由校准。"),
         ("● 番茄专注计时器（25/15/5 分钟）", "可视化圆环进度 + 累计完成番茄数记录，手机横竖屏皆可伴学。"),
-        ("● 本地持久化复习清单 & 碎片抽考", "每日任务打卡、错题收藏夹、生词本与刷题进度自动存于浏览器，离线不断档。"),
+        ("● 六科进度双向同步碎片抽考", "聚合全 6 科速记闪卡与个人生词本，按考期紧迫度与推进章节智能抽考并同步掌握态。"),
     ]
     for i, (tt, td) in enumerate(tools):
         y = Inches(4.88 + i * 0.62)

@@ -373,52 +373,85 @@ def main():
             print(f"  -> Clip 3 完成: {rec3.idx} 帧", flush=True)
 
             # ==============================================================
-            # CLIP 4: 大学英语实时键入查词 + 长难句 + 习概点击逐个揭开挖空 (约 185 帧)
+            # CLIP 4: 真实拖动英语模块条 -> AI 男女声四级考场听力 -> 7500+查词 -> 习概挖空
             # ==============================================================
-            print("[Clip 4] 录制英语实时查词 + 长难句 + 习概挖空点击揭示...", flush=True)
+            print("[Clip 4] 录制模块条拖拽 + AI 四级听力考场 + 万词查词 + 习概挖空...", flush=True)
             page.goto(base_url + "#/english", wait_until="networkidle")
-            page.wait_for_timeout(350)
+            page.wait_for_timeout(650)
             rec4 = ClipRecorder(page, CLIPS_DIR / "clip4_eng_xigai")
             rec4.ensure_overlay()
             rec4.snap(6)
 
+            # 1) 真实鼠标按住拖拽英语 6 大题型模块条向左滑动，露出 Module 06 [AI 音频]！
+            m4_btn = page.locator("button", has_text="Module 04").first
+            m4_box = m4_btn.bounding_box()
+            if m4_box:
+                dy = m4_box["y"] + m4_box["height"] / 2
+                sx = m4_box["x"] + m4_box["width"] * 0.7
+                ex = m4_box["x"] - 360
+                rec4.move_to(sx, dy, steps=9, down=False, trail=True)
+                page.evaluate(f"window.__vmSetCursor({sx:.1f}, {dy:.1f}, true, false); window.__vmBurst({sx:.1f}, {dy:.1f});")
+                page.mouse.move(sx, dy)
+                page.mouse.down()
+                rec4.snap(2)
+                for step_i in range(1, 17):
+                    t = step_i / 16
+                    nx = sx + (ex - sx) * (1 - (1 - t) ** 3)
+                    rec4.cx, rec4.cy = nx, dy
+                    page.mouse.move(nx, dy)
+                    page.evaluate(f"window.__vmSetCursor({nx:.1f}, {dy:.1f}, true, true)")
+                    rec4.snap(1)
+                page.mouse.up()
+                page.evaluate(f"window.__vmSetCursor({ex:.1f}, {dy:.1f}, false, false)")
+                rec4.snap(5)
+
+            # 点击 Module 06 · 听力高频场景与高分写作 [AI 音频]
+            m6_btn = page.locator("button", has_text="Module 06").first
+            rec4.click_locator(m6_btn, move_steps=9, hold_after=8)
+            page.evaluate("window.scrollTo(0, 340)")
+            page.wait_for_timeout(150)
+            rec4.snap(8)
+
+            # 点击播放 AI 四级男女声听力按钮
+            play_audio = page.locator("button[aria-label='播放听力']").first
+            rec4.click_locator(play_audio, move_steps=10, hold_after=24)
+
+            # 真实点击 B 选项作答，瞬间解锁带男女角色头像的完整剧本与四六级高亮词汇！
+            opt_b = page.locator("button", has_text="struggling to manage daily living expenses").first
+            rec4.click_locator(opt_b, move_steps=10, hold_after=22)
+
+            # 滚回顶部快捷查词框，敲入 "sustain" 展示 7,500+ 词典与 CET-4 高亮徽章
+            page.evaluate("window.scrollTo(0, 0)")
+            page.wait_for_timeout(120)
             search_inp = page.locator("input[placeholder*='快捷查词']").first
-            rec4.click_locator(search_inp, move_steps=10, hold_after=4)
-            # 逐字真实敲入 "sustain" 看实时词典联想弹出！
+            rec4.click_locator(search_inp, move_steps=9, hold_after=3)
             for ch in "sustain":
                 page.keyboard.type(ch)
-                rec4.snap(3, wait_ms=30)
-            rec4.snap(14)
+                rec4.snap(2, wait_ms=25)
+            rec4.snap(16)
 
-            # 清空搜索并切到重难句解析
-            search_inp.fill("")
-            page.wait_for_timeout(100)
-            sent_btn = page.locator("button", has_text="重难句解析").first
-            rec4.click_locator(sent_btn, move_steps=10, hold_after=18)
-
-            # 切至习概：一键开启挖空背诵 -> 真实逐个点击 5 个黑块揭开金色关键词！
+            # 切至习概：一键开启挖空背诵 -> 真实逐个点击 4 个黑块揭开金色关键词！
             page.goto(base_url + "#/xigai", wait_until="networkidle")
             page.wait_for_timeout(350)
             page.evaluate("window.scrollTo(0, 140)")
             page.wait_for_timeout(100)
             rec4.ensure_overlay()
-            rec4.snap(6)
+            rec4.snap(5)
             cloze_btn = page.locator("button", has_text="开启关键词挖空背诵").first
-            rec4.click_locator(cloze_btn, move_steps=10, hold_after=10)
+            rec4.click_locator(cloze_btn, move_steps=9, hold_after=8)
 
             masked_btns = page.locator("button[title='点击揭示关键词']")
-            m_count = min(5, masked_btns.count())
-            for k in range(m_count):
-                rec4.click_locator(masked_btns.nth(0), move_steps=9, hold_after=8)
-            rec4.snap(12)
+            for _ in range(min(4, masked_btns.count())):
+                rec4.click_locator(masked_btns.nth(0), move_steps=8, hold_after=7)
+            rec4.snap(8)
             print(f"  -> Clip 4 完成: {rec4.idx} 帧", flush=True)
 
             ctx.close()
 
             # ==============================================================
-            # CLIP 5: 390px 手机端实时滑动 + 点击启动番茄钟倒计时 (约 130 帧)
+            # CLIP 5: 390px 手机端滑动 + 番茄钟启动 + 六科进度同步碎片抽考翻转同步
             # ==============================================================
-            print("[Clip 5] 录制 390px 手机端滑动与番茄钟点击启动...", flush=True)
+            print("[Clip 5] 录制 390px 手机端番茄钟 + 六科进度同步碎片抽考...", flush=True)
             m_ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
             m_page = m_ctx.new_page()
             m_page.goto(base_url + "#/", wait_until="networkidle")
@@ -426,23 +459,33 @@ def main():
             rec5 = ClipRecorder(m_page, CLIPS_DIR / "clip5_mobile")
             rec5.cx, rec5.cy = 195.0, 420.0
             rec5.ensure_overlay()
-            rec5.snap(10)
-
-            # 手机端真实平滑滚动浏览 6 科日程与学科入口
-            for step_y in range(0, 1450, 38):
-                m_page.evaluate(f"window.scrollTo(0, {step_y})")
-                rec5.move_to(195, 520 - (step_y % 180) * 0.4, steps=1, down=True, trail=True)
-            m_page.evaluate("window.scrollTo(0, 2050)")
             rec5.snap(8)
 
-            # 找到“开始专注”按钮并真实点击启动番茄钟，看着计时器跳动走秒！
+            # 手机端平滑滚动浏览 6 科日程直达底部抽考卡与番茄钟
+            for step_y in range(0, 2100, 62):
+                m_page.evaluate(f"window.scrollTo(0, {step_y})")
+                rec5.move_to(195, 520 - (step_y % 180) * 0.4, steps=1, down=True, trail=True)
+            rec5.snap(6)
+
+            # 1) 启动番茄钟
             pomo_btn = m_page.locator("button", has_text="开始专注").first
             if pomo_btn.count() > 0:
                 pomo_btn.scroll_into_view_if_needed()
+                m_page.wait_for_timeout(120)
+                rec5.click_locator(pomo_btn, move_steps=9, hold_after=8)
+
+            # 2) 滚到六科进度同步碎片抽考卡，切换学科 + 翻转 + 点击「标记已掌握（同步进度）」
+            sync_heading = m_page.locator("h3", has_text="六科碎片抽考").first
+            if sync_heading.count() > 0:
+                sync_heading.scroll_into_view_if_needed()
                 m_page.wait_for_timeout(150)
-                rec5.click_locator(pomo_btn, move_steps=12, hold_after=8)
-                for _ in range(28):
-                    rec5.snap(1, wait_ms=95)
+                rec5.snap(6)
+                card_area = m_page.locator("text=点击翻转").first
+                if card_area.count() > 0:
+                    rec5.click_locator(card_area, move_steps=9, hold_after=12)
+                master_btn = m_page.locator("button", has_text="标记已掌握").first
+                if master_btn.count() > 0:
+                    rec5.click_locator(master_btn, move_steps=9, hold_after=14)
             else:
                 rec5.snap(24)
 

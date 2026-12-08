@@ -16,9 +16,12 @@ OUT_MP4 = COMP_DIR / "珞珈智绘_LuojiaViz_演示视频.mp4"
 FFMPEG = r"C:\Users\34480\AppData\Local\Programs\Python\Python313\Scripts\ffmpeg.exe"
 
 FPS = 30
-TOTAL_FRAMES = 1305  # 43.5 秒
+TOTAL_FRAMES = 1365  # 45.5 秒
 DURATION_SEC = TOTAL_FRAMES / FPS
-TRANSITION_TIMES = [f / FPS for f in [145, 348, 581, 757, 979, 1145]]
+TRANSITION_TIMES = [f / FPS for f in [145, 348, 581, 757, 1036, 1206]]
+LISTENING_CLIP_MP3 = COMP_DIR.parent / "public" / "audio" / "listening" / "eng-lw-01.mp3"
+VOICE_START_SEC = 27.1   # 精准踩点 Act 5 点击「▶ 播放 AI 四级听力」瞬间
+VOICE_DUR_SEC = 5.6      # 清晰试听 5.6 秒自然流畅的美式 AI 四级英语原声
 
 
 class DemoServerHandler(http.server.SimpleHTTPRequestHandler):
@@ -96,10 +99,11 @@ def generate_upbeat_fx_bgm(path: Path, duration: float, sample_rate: int = 44100
                         w_freq = 280.0 + wp * 920.0
                         whoosh += math.sin(2.0 * math.pi * w_freq * dt) * 0.16 * w_env
 
-                # Sidechain 轻微抽吸感
+                # Sidechain 轻微抽吸感 + 播放真实 AI 四级听力原声时 BGM 自动柔和闪避压低
                 duck = 0.72 + 0.28 * min(1.0, bp / 0.18)
-                sig_l = ((pad * duck) + kick + arp_sig * 0.85 + whoosh) * env * 0.72
-                sig_r = ((pad * duck) + kick + arp_sig * 1.15 + whoosh * 0.92) * env * 0.72
+                voice_duck = 0.24 if (VOICE_START_SEC - 0.3 <= t <= VOICE_START_SEC + VOICE_DUR_SEC + 0.3) else 1.0
+                sig_l = ((pad * duck) + kick + arp_sig * 0.85 + whoosh) * env * 0.72 * voice_duck
+                sig_r = ((pad * duck) + kick + arp_sig * 1.15 + whoosh * 0.92) * env * 0.72 * voice_duck
 
                 sl = max(-32767, min(32767, int(sig_l * 32767)))
                 sr = max(-32767, min(32767, int(sig_r * 32767)))
@@ -117,7 +121,13 @@ def main():
     url = f"http://127.0.0.1:{port}/scene_v2.html"
     ffmpeg_log = DEMO_DIR / "ffmpeg_v2.log"
 
-    print(f"[2/3] 启动 Vibe Motion 2.0 真实交互 + 多彩特效渲染管线 ({TOTAL_FRAMES} 帧 @ {FPS}fps)...", flush=True)
+    print(f"[2/3] 启动 Vibe Motion 2.0 真实交互 + AI 听力原声 + 多彩特效渲染 ({TOTAL_FRAMES} 帧 @ {FPS}fps)...", flush=True)
+    delay_ms = int(VOICE_START_SEC * 1000)
+    filter_complex = (
+        f"[2:a]atrim=0:{VOICE_DUR_SEC:.1f},afade=t=in:st=0:d=0.25,afade=t=out:st={VOICE_DUR_SEC-0.4:.1f}:d=0.4,"
+        f"volume=1.35,adelay={delay_ms}|{delay_ms}[voice];"
+        f"[1:a][voice]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[aout]"
+    )
     ffmpeg_cmd = [
         FFMPEG, "-y",
         "-f", "image2pipe",
@@ -125,6 +135,10 @@ def main():
         "-r", str(FPS),
         "-i", "-",
         "-i", str(BGM_WAV),
+        "-i", str(LISTENING_CLIP_MP3),
+        "-filter_complex", filter_complex,
+        "-map", "0:v",
+        "-map", "[aout]",
         "-c:v", "libx264",
         "-preset", "medium",
         "-crf", "18",

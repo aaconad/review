@@ -105,7 +105,22 @@ def main():
 
             # 5. 大学英语 -> 重难句解析
             page.goto(base_url + "#/english", wait_until="networkidle")
-            page.wait_for_timeout(500)
+            page.wait_for_timeout(700)
+            # 5b. 先截 AI 四级听力考场模式 + 四六级高亮（点击右箭头露出 Module 06 并点击）
+            right_arrow = page.locator("button[aria-label='向右滑动']").first
+            if right_arrow.count() > 0:
+                right_arrow.click()
+                page.wait_for_timeout(350)
+            m6_btn = page.locator("button", has_text="Module 06").first
+            if m6_btn.count() > 0:
+                m6_btn.click()
+                page.wait_for_timeout(500)
+            page.evaluate("window.scrollTo(0, 340)")
+            page.wait_for_timeout(200)
+            page.screenshot(path=str(OUT_DIR / "05b_english_listening.png"))
+
+            # 再切重难句解析
+            page.evaluate("window.scrollTo(0, 0)")
             btn = page.locator("button", has_text="重难句解析").first
             if btn.count() > 0:
                 btn.click()

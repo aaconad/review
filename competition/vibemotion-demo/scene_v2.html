@@ -227,7 +227,7 @@
         <span style="padding:10px 24px;border-radius:14px;background:rgba(37,99,235,0.35);border:1.5px solid #60A5FA;font-size:21px;font-weight:700;">高数 7 章动态实验室</span>
         <span style="padding:10px 24px;border-radius:14px;background:rgba(99,102,241,0.35);border:1.5px solid #A5B4FC;font-size:21px;font-weight:700;">线代 5 章矩阵变换</span>
         <span style="padding:10px 24px;border-radius:14px;background:rgba(217,119,6,0.35);border:1.5px solid #FCD34D;font-size:21px;font-weight:700;">Python 算法动态沙盒</span>
-        <span style="padding:10px 24px;border-radius:14px;background:rgba(225,29,72,0.35);border:1.5px solid #FDA4AF;font-size:21px;font-weight:700;">英语查词 &amp; 思政挖空</span>
+        <span style="padding:10px 24px;border-radius:14px;background:rgba(225,29,72,0.35);border:1.5px solid #FDA4AF;font-size:21px;font-weight:700;">AI 四级听力 &amp; 万词高亮</span>
       </div>
     </div>
   </div>
@@ -287,8 +287,8 @@
   <!-- ================= ACT 6: 390px 手机端真实操作 + 炫彩 KPI 墙 (979 - 1145) ================= -->
   <div id="act-mobile" class="layer">
     <div style="position:absolute;left:84px;top:44px;display:flex;align-items:center;gap:22px;">
-      <div class="neon-pill" style="border-color:#34D399;color:#A7F3D0;">05 · 390px 移动原生适配 &amp; 成果总览</div>
-      <div style="font-size:42px;font-weight:900;">手机实时滑动打卡 × 番茄钟伴学</div>
+      <div class="neon-pill" style="border-color:#34D399;color:#A7F3D0;">05 · 390px 移动原生适配 &amp; 六科进度同步</div>
+      <div style="font-size:42px;font-weight:900;">手机番茄钟 × 六科双向同步碎片抽考</div>
     </div>
 
     <!-- 左侧 3D 手机实时操作 -->
@@ -308,7 +308,7 @@
       <div class="action-banner" style="border-color:#34D399;background:linear-gradient(135deg, rgba(16,185,129,0.25), rgba(56,189,248,0.2));">
         <div style="font-size:16px;font-weight:800;color:#6EE7B7;margin-bottom:6px;">▶ 手机端 390px 真实操作录屏</div>
         <div id="mob-action-text" style="font-size:28px;font-weight:900;color:#FFFFFF;">
-          丝滑浏览 6 科日程 → 真实点击启动番茄钟倒计时走秒
+          启动番茄钟走秒 → 翻转六科碎片抽考并一键同步掌握进度
         </div>
       </div>
 
@@ -327,7 +327,7 @@
         </div>
         <div id="mkpi-3" class="kpi-neon" style="border-top:5px solid #FB7185;">
           <div id="mkpi-v3" style="font-size:64px;font-weight:900;color:#FDA4AF;font-family:Consolas,monospace;">0</div>
-          <div style="font-size:22px;color:#CBD5E1;margin-top:6px;font-weight:700;">词离线词典 &amp; 生词本</div>
+          <div style="font-size:22px;color:#CBD5E1;margin-top:6px;font-weight:700;">日常 &amp; 四六级高亮词典</div>
         </div>
       </div>
 
@@ -365,7 +365,7 @@
 
 <script>
   const FPS = 30;
-  const TOTAL_FRAMES = 1305; // 43.5 秒
+  const TOTAL_FRAMES = 1365; // 45.5 秒
 
   // 严格匹配刚录制好的 5 段真实交互帧数
   const CUTS = {
@@ -373,12 +373,12 @@
     clip1Start: 145, clip1Len: 203, // -> 348
     clip2Start: 348, clip2Len: 233, // -> 581
     clip3Start: 581, clip3Len: 176, // -> 757
-    clip4Start: 757, clip4Len: 222, // -> 979
-    mobileStart: 979, mobileLen: 166, // -> 1145 (播放 107 帧并在末尾微停定格展示走秒)
-    outroStart: 1145, // -> 1305
+    clip4Start: 757, clip4Len: 279, // -> 1036
+    mobileStart: 1036, mobileLen: 170, // -> 1206
+    outroStart: 1206, // -> 1365
   };
 
-  const TRANSITION_FRAMES = [0, 145, 348, 581, 757, 979, 1145];
+  const TRANSITION_FRAMES = [0, 145, 348, 581, 757, 1036, 1206];
 
   // 各幕专属霓虹调色板（丰富多彩自动流转）
   const THEMES = [
@@ -738,19 +738,23 @@
         c2b = "深色代码块语法高亮 + O(n log n) 复杂度公式混排，精准击破高频坑点。";
       } else {
         clipDir = "clip4_eng_xigai"; localF = frame - CUTS.clip4Start; maxLen = CUTS.clip4Len;
-        document.getElementById("hud-top-right").textContent = "ACT 05 / 07 · ENGLISH & XIGAI LIVE";
-        pillTxt = "04 · 英语查词 & 习概挖空实操";
-        titleTxt = "实时敲词联想 + 五彩长难句 × 关键词点击逐个揭开";
-        urlTxt = localF < 110 ? "aaconad.github.io/review/#/english" : "aaconad.github.io/review/#/xigai";
-        actTxt = localF < 55
-          ? "点进查词框逐字键入 sustain，397 词离线词典毫秒级弹出释义！"
-          : localF < 110
-            ? "点击切入「重难句解析」，主谓宾定状补五彩色块结构一目了然！"
-            : "习概一键遮黑挖空 → 鼠标逐个点击黑块，金黄采分关键词啪啪弹出！";
-        c1t = "英语四级/慢班全生态";
-        c1b = "6 大题型 222 题 + 24 句长难句解剖 + 个人生词本离线持久化。";
-        c2t = "习概 & 军理主动回忆模式";
-        c2b = "专题挖空背诵、速记口诀、3D 翻转闪卡、单选自测与论述采分框架。";
+        document.getElementById("hud-top-right").textContent = "ACT 05 / 07 · AI CET-4 LISTENING";
+        pillTxt = "04 · AI 四级听力 × 万词高亮 × 习概挖空";
+        titleTxt = "模块条拖拽 → AI 男女声四级考场听力 × 四六级高亮";
+        urlTxt = localF < 192 ? "aaconad.github.io/review/#/english" : "aaconad.github.io/review/#/xigai";
+        actTxt = localF < 44
+          ? "电脑端鼠标左键按住拖拽模块条，丝滑滑出 Module 06 [AI 音频]！"
+          : localF < 102
+            ? "🎧 点击播放 AI 男女声四级标准录音！考场模式隐原文只显 4 选项！"
+            : localF < 145
+              ? "选中 B 选项瞬间解锁男女头像对话剧本，CET-4 / CET-6 词汇自动高亮！"
+              : localF < 192
+                ? "7,500+ 日常与四六级离线词典实时查词，带 CET-4/6 徽章一键收生词！"
+                : "习概一键遮黑挖空 → 鼠标逐个点击黑块，金黄采分关键词啪啪弹出！";
+        c1t = "AI 男女分角色四级听力";
+        c1b = "Neural 自然语音、125 WPM 四级标准语速、全真考场隐题干与双人剧本对照。";
+        c2t = "7,500+ 词典 & 四六级高亮";
+        c2b = "覆盖日常全常用词 + 在线实时兜底，正文自动标出 CET-4 琥珀 / CET-6 靛紫词。";
       }
 
       const safeF = clamp(localF, 0, maxLen - 1);
@@ -782,7 +786,7 @@
       showOnly("act-mobile");
       document.getElementById("hud-top-right").textContent = "ACT 06 / 07 · MOBILE & STATS";
       const localF = frame - CUTS.mobileStart;
-      const mIdx = clamp(Math.floor(localF * 0.72), 0, 106);
+      const mIdx = clamp(Math.floor(localF * 0.78), 0, 120);
       await setImgSrc(mobileImg, `live_clips/clip5_mobile/f_${pad4(mIdx)}.jpg`);
 
       const sPh = spring(localF - 4, { damping: 13, stiffness: 105 });
@@ -796,7 +800,7 @@
       document.getElementById("mob-right").style.transform = `translateX(${(1 - sRt) * 85}px)`;
       document.getElementById("mob-right").style.opacity = clamp(sRt, 0, 1);
 
-      const vals = [6, 18, 1124, 397];
+      const vals = [6, 18, 1124, 7500];
       const suf = ["", "", "+", "+"];
       for (let i = 0; i < 4; i++) {
         const kp = interp(localF, [14 + i * 8, 72 + i * 8], [0, 1], easeOutCubic);
