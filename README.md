@@ -1,32 +1,44 @@
-# React + TypeScript + Vite
+# 珞珈智绘 · LuojiaViz
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+> **武汉大学数智马拉松（WHU Digital Intelligence Marathon）参赛作品**  
+> 数智赋能的多学科交互式可视化期末复习平台  
+> 在线体验：[https://aaconad.github.io/review/](https://aaconad.github.io/review/)
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## 项目简介
 
-## React Compiler
+**「珞珈智绘 · LuojiaViz」** 面向大一理工科学生期末高强度多科备考痛点（抽象数理公式难理解、算法执行过程黑盒化、多学科工具割裂、移动端碎片复习体验差），对标武汉大学睿云数智教育平台“**学—练—测—评**”闭环理念，构建了一个集**交互式可视化实验室、印刷级 LaTeX 数学排版、代码语法高亮、智能挖空速记与全真分级刷题**于一体的多学科期末复习总控台。
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+平台精准覆盖大一上学期 6 门真实必考科目，累计内置 **18 大交互式 SVG 可视化实验室**、**904 道分级刷题库 + 220 道章节闯关题（共 1,124 题）**、**397 词离线英语词典与生词本**、以及**番茄钟 / 考前倒计时 / 每日打卡**全周期学习工具，基于静态前端架构零后端依赖部署于 GitHub Pages，实现桌面端与 390px 手机端丝滑自适应访问。
 
-## Expanding the Oxlint configuration
+---
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+## 六大必考学科功能矩阵
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
+| 考试时间 | 学科 | 核心模块 | 题库规模 |
+| :--- | :--- | :--- | :--- |
+| `12.26 08:30` | **Python 数据结构与程序设计** | 全 6 章算法沙盒（切片内存/递归树/栈队列/二叉树遍历/图 BFS·DFS/冒泡与快排单步动画）+ 八大排序复杂度速查表 | 212 道读程算法题 + 72 闯关题 |
+| `01.04 08:30` | **大学英语（大一上 & 四级）** | 全 6 大题型分章训练 + 397 词离线快捷查词浮窗 + 个人生词本 + 24 句彩色重难句解剖 + 24 条核心句法 | 222 道四级/期末真题 |
+| `01.06 14:30` | **高等数学 B（上）** | 齐民友·第二版全 7 章交互几何实验室（$\varepsilon-\delta$ 极限、切线导数、泰勒逼近、黎曼和微积分、旋转体体积、方向场）+ 规范 KaTeX 渲染 | 218 道分级习题 + 88 闯关题 |
+| `01.08 08:30` | **习概** | 国家统编教材 6 大核心专题 + `{{关键词}}` 交互点击挖空背诵 + 10 张 3D 速记闪卡 + 4 道论述采分框架 | 20 道高频单选自测 |
+| `01.11 08:30` | **军事理论** | 高校军事课大纲 4 大模块（国防法规/周边战略/军事思想/高技术武器）+ 挖空背诵 + 8 张闪卡 + 3 道简答框架 | 16 道高频单选自测 |
+| `01.13 14:30` | **线性代数 A** | 胡新启·杨志坚全 5 章几何实验室（行列式面积缩放、矩阵线性变换、高斯消元、特征向量、二次型正定曲面） | 216 道武大历年真题 + 60 闯关题 |
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+---
+
+## 技术栈与工程亮点
+
+- **前端框架**：React 19 + TypeScript 5 + Vite 7 + Tailwind CSS v4
+- **数理与代码混排引擎**：自研 `MathText` 组件，内置本地打包 **KaTeX**（杜绝 `1/2` 纯文本公式）与多行代码块/行内代码胶囊解析
+- **交互可视化引擎**：纯声明式 React + SVG 参数化驱动（零重量级 Canvas/WebGL 负担，手机端高帧率无卡顿）
+- **离线持久化**：全量进度、错题收藏、生词本、番茄钟与考试日程自动同步至 `localStorage`
+- **自动化部署**：GitHub Actions CI/CD 推送即构建部署至 GitHub Pages
+
+---
+
+## 参赛演示材料（`competition/` 目录）
+
+- 路演演示文稿：`competition/珞珈智绘_LuojiaViz_武大数智马拉松路演PPT.pptx`
+- 演示视频（基于 GitHub `vibemotion` 编程式动效范式制作）：`competition/珞珈智绘_LuojiaViz_演示视频.mp4`
+- 实景高清截图与动效源码：`competition/assets/`、`competition/vibemotion-demo/`

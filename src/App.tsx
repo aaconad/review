@@ -7,6 +7,8 @@ import {
   GraduationCap,
   Grid2x2,
   Home,
+  Landmark,
+  Shield,
 } from 'lucide-react'
 import { ALL_PYTHON_PROBLEMS, PYTHON_CHAPTERS, PYTHON_SORTING_SUMMARY } from './data/python'
 import { ALL_CALCULUS_PROBLEMS, CALCULUS_CHAPTERS } from './data/calculus'
@@ -18,6 +20,8 @@ import {
   ENGLISH_CHAPTERS,
   GRAMMAR_POINTS,
 } from './data/english'
+import { XIGAI_DATA } from './data/humanities/xigaiData'
+import { MILITARY_DATA } from './data/humanities/militaryData'
 import { PythonVisualLabs } from './components/visualizers/PythonVisualLabs'
 import { CalculusVisualLabs } from './components/visualizers/CalculusVisualLabs'
 import { LinearAlgebraVisualLabs } from './components/visualizers/LinearAlgebraVisualLabs'
@@ -30,9 +34,10 @@ import {
   EnglishSubjectView,
   type VocabBookEntry,
 } from './components/EnglishSubjectView'
+import { HumanitiesSubjectView } from './components/HumanitiesSubjectView'
 import { ReviewHome } from './components/ReviewHome'
 
-type PageKey = 'home' | 'python' | 'calculus' | 'linalg' | 'english'
+type PageKey = 'home' | 'python' | 'calculus' | 'linalg' | 'english' | 'xigai' | 'military'
 
 interface RouteState {
   page: PageKey
@@ -46,6 +51,10 @@ interface AllStoredData {
   linalg: SubjectProgressState
   englishSolved: string[]
   englishBookmarked: string[]
+  xigaiSolved: string[]
+  xigaiBookmarked: string[]
+  militarySolved: string[]
+  militaryBookmarked: string[]
   vocabBook: VocabBookEntry[]
 }
 
@@ -65,6 +74,10 @@ const DEFAULT_STORE: AllStoredData = {
   linalg: EMPTY_MATH_PROGRESS,
   englishSolved: [],
   englishBookmarked: [],
+  xigaiSolved: [],
+  xigaiBookmarked: [],
+  militarySolved: [],
+  militaryBookmarked: [],
   vocabBook: [
     {
       word: 'inevitable',
@@ -117,15 +130,15 @@ function parseHash(): RouteState {
     const tab = p2 && VALID_TABS.includes(p2 as MathTabId) ? (p2 as MathTabId) : 'visual'
     return { page, chapterId: chNum, tab }
   }
-  if (page === 'english') {
-    return { page: 'english', chapterId: 1, tab: 'visual' }
+  if (page === 'english' || page === 'xigai' || page === 'military') {
+    return { page, chapterId: 1, tab: 'visual' }
   }
   return { page: 'home', chapterId: 1, tab: 'visual' }
 }
 
 function buildHash(r: RouteState): string {
   if (r.page === 'home') return '#/'
-  if (r.page === 'english') return '#/english'
+  if (r.page === 'english' || r.page === 'xigai' || r.page === 'military') return `#/${r.page}`
   return `#/${r.page}/${r.chapterId}/${r.tab}`
 }
 
@@ -140,6 +153,10 @@ function loadStore(): AllStoredData {
         linalg: { ...EMPTY_MATH_PROGRESS, ...(parsed.linalg || {}) },
         englishSolved: parsed.englishSolved || [],
         englishBookmarked: parsed.englishBookmarked || [],
+        xigaiSolved: parsed.xigaiSolved || [],
+        xigaiBookmarked: parsed.xigaiBookmarked || [],
+        militarySolved: parsed.militarySolved || [],
+        militaryBookmarked: parsed.militaryBookmarked || [],
         vocabBook: parsed.vocabBook || DEFAULT_STORE.vocabBook,
       }
     }
@@ -206,7 +223,16 @@ export function App() {
     }))
   }
 
-  const toggleEnglishField = (field: 'englishSolved' | 'englishBookmarked', id: string) => {
+  const toggleListField = (
+    field:
+      | 'englishSolved'
+      | 'englishBookmarked'
+      | 'xigaiSolved'
+      | 'xigaiBookmarked'
+      | 'militarySolved'
+      | 'militaryBookmarked',
+    id: string,
+  ) => {
     setStore((prev) => {
       const list = prev[field]
       const next = list.includes(id) ? list.filter((x) => x !== id) : [...list, id]
@@ -252,37 +278,51 @@ export function App() {
       linalgTotal: ALL_LINALG_PROBLEMS.length,
       englishSolved: store.englishSolved.length,
       englishTotal: ALL_ENGLISH_QUESTIONS.length,
+      xigaiSolved: store.xigaiSolved.length,
+      xigaiTotal: XIGAI_DATA.quizzes.length,
+      militarySolved: store.militarySolved.length,
+      militaryTotal: MILITARY_DATA.quizzes.length,
       vocabCount: store.vocabBook.length,
       totalAllQuestions:
         ALL_PYTHON_PROBLEMS.length +
         ALL_CALCULUS_PROBLEMS.length +
         ALL_LINALG_PROBLEMS.length +
-        ALL_ENGLISH_QUESTIONS.length,
+        ALL_ENGLISH_QUESTIONS.length +
+        XIGAI_DATA.quizzes.length +
+        MILITARY_DATA.quizzes.length,
     }),
     [store],
   )
 
   const headerTitle =
     route.page === 'home'
-      ? '大一期末复习总控台'
+      ? '珞珈智绘 · LuojiaViz'
       : route.page === 'python'
         ? 'Python 数据结构与算法实验室'
         : route.page === 'calculus'
           ? '高等数学 B（上）视觉实验室'
           : route.page === 'linalg'
             ? '线性代数 A 几何实验室'
-            : '大学英语 · 词汇语法刷题馆'
+            : route.page === 'english'
+              ? '大学英语 · 词汇语法刷题馆'
+              : route.page === 'xigai'
+                ? '习概 · 专题挖空与论述速记'
+                : '军事理论 · 核心考点速记'
 
   const headerSub =
     route.page === 'home'
-      ? `6 科真实日程 · 四科 ${homeStats.totalAllQuestions}+ 全真题库`
+      ? `武大数智马拉松参赛作品 · 全 6 科 ${homeStats.totalAllQuestions}+ 题库`
       : route.page === 'python'
         ? '12.26 首考冲刺 · 全 6 章算法可视化'
         : route.page === 'calculus'
           ? '齐民友·第二版（上册）全 7 章'
           : route.page === 'linalg'
             ? '胡新启·杨志坚 全 5 章'
-            : '大一上慢班期末 & 历年四级全题型'
+            : route.page === 'english'
+              ? '大一上慢班期末 & 历年四级全题型'
+              : route.page === 'xigai'
+                ? '6 大核心专题 · 关键词挖空与论述采分点'
+                : '4 大国防军事模块 · 挖空背诵与真题自测'
 
   return (
     <div className="min-h-screen bg-[#FAF8F4] bg-math-grid text-[#182230] flex flex-col overflow-x-hidden">
@@ -305,20 +345,22 @@ export function App() {
           </button>
 
           {/* 桌面端顶栏快捷学科切换 */}
-          <div className="hidden md:flex items-center gap-1.5">
+          <div className="hidden md:flex items-center gap-1">
             {([
               { key: 'home', label: '总控台', icon: <Home className="w-3.5 h-3.5" />, cls: 'bg-[#1E3A8A]' },
-              { key: 'python', label: `Python (${ALL_PYTHON_PROBLEMS.length})`, icon: <Code2 className="w-3.5 h-3.5" />, cls: 'bg-amber-600' },
-              { key: 'calculus', label: `高数 (${ALL_CALCULUS_PROBLEMS.length})`, icon: <Calculator className="w-3.5 h-3.5" />, cls: 'bg-[#1E3A8A]' },
-              { key: 'linalg', label: `线代 (${ALL_LINALG_PROBLEMS.length})`, icon: <Grid2x2 className="w-3.5 h-3.5" />, cls: 'bg-indigo-700' },
-              { key: 'english', label: `英语 (${ALL_ENGLISH_QUESTIONS.length})`, icon: <BookA className="w-3.5 h-3.5" />, cls: 'bg-rose-600' },
+              { key: 'python', label: 'Python', icon: <Code2 className="w-3.5 h-3.5" />, cls: 'bg-amber-600' },
+              { key: 'calculus', label: '高数', icon: <Calculator className="w-3.5 h-3.5" />, cls: 'bg-[#1E3A8A]' },
+              { key: 'linalg', label: '线代', icon: <Grid2x2 className="w-3.5 h-3.5" />, cls: 'bg-indigo-700' },
+              { key: 'english', label: '英语', icon: <BookA className="w-3.5 h-3.5" />, cls: 'bg-rose-600' },
+              { key: 'xigai', label: '习概', icon: <Landmark className="w-3.5 h-3.5" />, cls: 'bg-red-700' },
+              { key: 'military', label: '军理', icon: <Shield className="w-3.5 h-3.5" />, cls: 'bg-emerald-700' },
             ] as const).map((nav) => {
               const active = route.page === nav.key
               return (
                 <button
                   key={nav.key}
                   onClick={() => navigate({ page: nav.key, chapterId: 1, tab: 'visual' })}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition ${
                     active
                       ? `${nav.cls} text-white border-transparent shadow-sm`
                       : 'bg-white text-slate-700 border-slate-200 hover:border-blue-300'
@@ -353,6 +395,8 @@ export function App() {
             onOpenCalculus={(tab = 'visual') => navigate({ page: 'calculus', chapterId: 1, tab })}
             onOpenLinalg={(tab = 'visual') => navigate({ page: 'linalg', chapterId: 1, tab })}
             onOpenEnglish={() => navigate({ page: 'english', chapterId: 1, tab: 'visual' })}
+            onOpenXigai={() => navigate({ page: 'xigai', chapterId: 1, tab: 'visual' })}
+            onOpenMilitary={() => navigate({ page: 'military', chapterId: 1, tab: 'visual' })}
           />
         )}
 
@@ -424,11 +468,31 @@ export function App() {
             solvedIds={store.englishSolved}
             bookmarkedIds={store.englishBookmarked}
             vocabBook={store.vocabBook}
-            onToggleSolved={(id) => toggleEnglishField('englishSolved', id)}
-            onToggleBookmark={(id) => toggleEnglishField('englishBookmarked', id)}
+            onToggleSolved={(id) => toggleListField('englishSolved', id)}
+            onToggleBookmark={(id) => toggleListField('englishBookmarked', id)}
             onAddVocab={addVocab}
             onRemoveVocab={removeVocab}
             onToggleVocabMastered={toggleVocabMastered}
+          />
+        )}
+
+        {route.page === 'xigai' && (
+          <HumanitiesSubjectView
+            data={XIGAI_DATA}
+            solvedIds={store.xigaiSolved}
+            bookmarkedIds={store.xigaiBookmarked}
+            onToggleSolved={(id) => toggleListField('xigaiSolved', id)}
+            onToggleBookmark={(id) => toggleListField('xigaiBookmarked', id)}
+          />
+        )}
+
+        {route.page === 'military' && (
+          <HumanitiesSubjectView
+            data={MILITARY_DATA}
+            solvedIds={store.militarySolved}
+            bookmarkedIds={store.militaryBookmarked}
+            onToggleSolved={(id) => toggleListField('militarySolved', id)}
+            onToggleBookmark={(id) => toggleListField('militaryBookmarked', id)}
           />
         )}
       </main>
@@ -437,9 +501,9 @@ export function App() {
       <footer className="hidden md:block border-t border-slate-200/80 bg-white/70 mt-6">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <span>
-            大一期末可视化复习平台 · Python {ALL_PYTHON_PROBLEMS.length} 题 + 高数 {ALL_CALCULUS_PROBLEMS.length} 题 + 线代 {ALL_LINALG_PROBLEMS.length} 题 + 英语 {ALL_ENGLISH_QUESTIONS.length} 题
+            珞珈智绘 · LuojiaViz（武汉大学数智马拉松参赛作品）· 六科共 {homeStats.totalAllQuestions} 题 + 220 闯关题
           </span>
-          <span>刷题进度、生词本与复习计划自动保存于本地</span>
+          <span>刷题进度、生词本与复习计划均离线自动保存于本地浏览器</span>
         </div>
       </footer>
 

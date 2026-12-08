@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import {
   Activity,
   ArrowRight,
+  Award,
   BookA,
   Bookmark,
   BookOpen,
@@ -10,13 +11,15 @@ import {
   CheckCircle2,
   Clock,
   FileCheck2,
-  Flame,
+  FileText,
+  Landmark,
   Layers,
   Pause,
   Play,
   Plus,
   RefreshCw,
   RotateCcw,
+  Shield,
   Sparkles,
   Swords,
   Trash2,
@@ -40,6 +43,10 @@ export interface HomeDashboardStats {
   linalgTotal: number
   englishSolved: number
   englishTotal: number
+  xigaiSolved: number
+  xigaiTotal: number
+  militarySolved: number
+  militaryTotal: number
   vocabCount: number
   totalAllQuestions: number
 }
@@ -50,6 +57,8 @@ interface ReviewHomeProps {
   onOpenCalculus: (tab?: MathTabId) => void
   onOpenLinalg: (tab?: MathTabId) => void
   onOpenEnglish: () => void
+  onOpenXigai: () => void
+  onOpenMilitary: () => void
 }
 
 const TASKS_KEY = 'review-hub-tasks-v2'
@@ -108,6 +117,8 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
   onOpenCalculus,
   onOpenLinalg,
   onOpenEnglish,
+  onOpenXigai,
+  onOpenMilitary,
 }) => {
   const [examDates, setExamDates] = useState<Record<string, string>>(() =>
     loadJSON(
@@ -216,15 +227,18 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#1E3A8A] via-[#1D4ED8] to-[#172554] text-white p-5 sm:p-7 shadow-xl shadow-blue-900/15">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-2.5 max-w-2xl">
-            <div className="inline-flex items-center gap-2 text-xs font-semibold bg-white/15 backdrop-blur-sm border border-white/15 px-3 py-1 rounded-full text-blue-100">
-              <Flame className="w-3.5 h-3.5 text-amber-300" />
-              <span>6 门期末考试日程已同步 · Python / 英语 / 高数 / 线代四科全上线</span>
+            <div className="inline-flex flex-wrap items-center gap-2 text-xs font-semibold bg-white/15 backdrop-blur-sm border border-white/15 px-3 py-1 rounded-full text-blue-100">
+              <Award className="w-3.5 h-3.5 text-amber-300" />
+              <span>武汉大学数智马拉松参赛作品 · 6 门期末必考全量上线</span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
-              期末冲刺总控台 · 可视化理解与 {stats.totalAllQuestions}+ 真题实战
+              珞珈智绘 · LuojiaViz
+              <span className="block sm:inline sm:ml-2.5 text-base sm:text-lg font-bold text-amber-300">
+                数智赋能多学科可视化期末复习平台
+              </span>
             </h2>
             <p className="text-xs sm:text-sm text-blue-100/90 leading-relaxed">
-              Python 6 章算法可视化、高数全 7 章、线代全 5 章、大学英语 6 大题型全面就绪，手机桌面随时刷题。
+              以“直观几何 + 动态算法 + 印刷级 KaTeX + 交互挖空”重构大一理工科期末复习体验：覆盖 Python、英语、高数、习概、军理、线代全 6 科、18 大交互实验室与 {stats.totalAllQuestions}+ 分级题库，桌面手机无缝同步。
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <button
@@ -251,6 +265,18 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
               >
                 大学英语 (6题型) <ArrowRight className="w-3.5 h-3.5" />
               </button>
+              <button
+                onClick={onOpenXigai}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-600/90 text-white text-xs sm:text-sm font-bold hover:bg-red-500 transition"
+              >
+                习概速记 <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={onOpenMilitary}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600/90 text-white text-xs sm:text-sm font-bold hover:bg-emerald-500 transition"
+              >
+                军理速记 <ArrowRight className="w-3.5 h-3.5" />
+              </button>
             </div>
           </div>
 
@@ -275,46 +301,66 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
           </div>
         </div>
 
-        {/* 4 宫格总进度看板 */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 mt-5 pt-5 border-t border-white/15">
+        {/* 6 宫格总进度看板 */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3 mt-5 pt-5 border-t border-white/15">
           <button
             onClick={() => onOpenPython('practice')}
-            className="text-left bg-white/10 hover:bg-white/15 rounded-2xl p-3 sm:p-3.5 transition"
+            className="text-left bg-white/10 hover:bg-white/15 rounded-2xl p-3 transition"
           >
-            <div className="text-[11px] text-amber-200">Python 已刷题（首考）</div>
-            <div className="text-lg sm:text-xl font-bold mt-0.5">
+            <div className="text-[11px] text-amber-200">Python（首考）</div>
+            <div className="text-lg font-bold mt-0.5">
               {stats.pythonSolved}
               <span className="text-xs font-normal text-blue-200"> / {stats.pythonTotal}</span>
             </div>
           </button>
           <button
             onClick={() => onOpenCalculus('practice')}
-            className="text-left bg-white/10 hover:bg-white/15 rounded-2xl p-3 sm:p-3.5 transition"
+            className="text-left bg-white/10 hover:bg-white/15 rounded-2xl p-3 transition"
           >
-            <div className="text-[11px] text-blue-200">高数 B 上已刷题</div>
-            <div className="text-lg sm:text-xl font-bold mt-0.5">
+            <div className="text-[11px] text-blue-200">高数 B 上</div>
+            <div className="text-lg font-bold mt-0.5">
               {stats.calculusSolved}
               <span className="text-xs font-normal text-blue-200"> / {stats.calculusTotal}</span>
             </div>
           </button>
           <button
             onClick={() => onOpenLinalg('practice')}
-            className="text-left bg-white/10 hover:bg-white/15 rounded-2xl p-3 sm:p-3.5 transition"
+            className="text-left bg-white/10 hover:bg-white/15 rounded-2xl p-3 transition"
           >
-            <div className="text-[11px] text-blue-200">线性代数 A 已刷题</div>
-            <div className="text-lg sm:text-xl font-bold mt-0.5">
+            <div className="text-[11px] text-blue-200">线性代数 A</div>
+            <div className="text-lg font-bold mt-0.5">
               {stats.linalgSolved}
               <span className="text-xs font-normal text-blue-200"> / {stats.linalgTotal}</span>
             </div>
           </button>
           <button
             onClick={onOpenEnglish}
-            className="text-left bg-white/10 hover:bg-white/15 rounded-2xl p-3 sm:p-3.5 transition"
+            className="text-left bg-white/10 hover:bg-white/15 rounded-2xl p-3 transition"
           >
-            <div className="text-[11px] text-blue-200">英语已刷 / 生词本</div>
-            <div className="text-lg sm:text-xl font-bold mt-0.5">
+            <div className="text-[11px] text-blue-200">大学英语 / 词本</div>
+            <div className="text-lg font-bold mt-0.5">
               {stats.englishSolved}/{stats.englishTotal}
-              <span className="text-xs font-normal text-amber-200 ml-1.5">({stats.vocabCount}词)</span>
+              <span className="text-[11px] font-normal text-amber-200 ml-1">({stats.vocabCount}词)</span>
+            </div>
+          </button>
+          <button
+            onClick={onOpenXigai}
+            className="text-left bg-white/10 hover:bg-white/15 rounded-2xl p-3 transition"
+          >
+            <div className="text-[11px] text-red-200">习概自测</div>
+            <div className="text-lg font-bold mt-0.5">
+              {stats.xigaiSolved}
+              <span className="text-xs font-normal text-blue-200"> / {stats.xigaiTotal}</span>
+            </div>
+          </button>
+          <button
+            onClick={onOpenMilitary}
+            className="text-left bg-white/10 hover:bg-white/15 rounded-2xl p-3 transition"
+          >
+            <div className="text-[11px] text-emerald-200">军理自测</div>
+            <div className="text-lg font-bold mt-0.5">
+              {stats.militarySolved}
+              <span className="text-xs font-normal text-blue-200"> / {stats.militaryTotal}</span>
             </div>
           </button>
         </div>
@@ -340,6 +386,8 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
                   else if (subject.id === 'calculus') onOpenCalculus('visual')
                   else if (subject.id === 'linalg') onOpenLinalg('visual')
                   else if (subject.id === 'english') onOpenEnglish()
+                  else if (subject.id === 'xigai') onOpenXigai()
+                  else if (subject.id === 'military') onOpenMilitary()
                 }}
                 className={`rounded-2xl border p-3 transition ${
                   isReady
@@ -378,7 +426,7 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
             期末复习学科入口（仅含本学期必考 6 科）
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Python、大学英语、高数 B 上、线性代数 A 四大主科均已全量上线且每科配备 200+ 题库
+            全 6 门期末必考科目均已上线：4 大理工/语言主科配 18 个交互可视化实验室与 860+ 题库，习概与军理配关键词挖空背诵与论述采分框架
           </p>
         </div>
 
@@ -573,6 +621,64 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
                       className="inline-flex items-center justify-center gap-1 py-2 rounded-xl bg-blue-50 text-[#1E3A8A] border border-blue-200 text-xs font-bold"
                     >
                       <BookA className="w-3.5 h-3.5" /> 查词库
+                    </button>
+                  </div>
+                )}
+
+                {sub.id === 'xigai' && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t border-slate-100">
+                    <button
+                      onClick={onOpenXigai}
+                      className="inline-flex items-center justify-center gap-1 py-2 rounded-xl bg-red-700 text-white text-xs font-bold hover:bg-red-800"
+                    >
+                      <Landmark className="w-3.5 h-3.5" /> 6大专题
+                    </button>
+                    <button
+                      onClick={onOpenXigai}
+                      className="inline-flex items-center justify-center gap-1 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" /> 挖空/闪卡
+                    </button>
+                    <button
+                      onClick={onOpenXigai}
+                      className="inline-flex items-center justify-center gap-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700"
+                    >
+                      <FileCheck2 className="w-3.5 h-3.5" /> {stats.xigaiTotal}题自测
+                    </button>
+                    <button
+                      onClick={onOpenXigai}
+                      className="inline-flex items-center justify-center gap-1 py-2 rounded-xl bg-red-50 text-red-700 border border-red-200 text-xs font-bold"
+                    >
+                      <FileText className="w-3.5 h-3.5" /> 论述框架
+                    </button>
+                  </div>
+                )}
+
+                {sub.id === 'military' && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t border-slate-100">
+                    <button
+                      onClick={onOpenMilitary}
+                      className="inline-flex items-center justify-center gap-1 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold hover:bg-emerald-800"
+                    >
+                      <Shield className="w-3.5 h-3.5" /> 4大模块
+                    </button>
+                    <button
+                      onClick={onOpenMilitary}
+                      className="inline-flex items-center justify-center gap-1 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" /> 挖空/闪卡
+                    </button>
+                    <button
+                      onClick={onOpenMilitary}
+                      className="inline-flex items-center justify-center gap-1 py-2 rounded-xl bg-[#1E3A8A] text-white text-xs font-bold hover:bg-[#172554]"
+                    >
+                      <FileCheck2 className="w-3.5 h-3.5" /> {stats.militaryTotal}题自测
+                    </button>
+                    <button
+                      onClick={onOpenMilitary}
+                      className="inline-flex items-center justify-center gap-1 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold"
+                    >
+                      <FileText className="w-3.5 h-3.5" /> 简答框架
                     </button>
                   </div>
                 )}

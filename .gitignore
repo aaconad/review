@@ -22,3 +22,10 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Competition large media & temporary frames
+competition/assets/
+competition/vibemotion-demo/frames/
+competition/*.mp4
+competition/*.pptx
+competition/preview_frames/
