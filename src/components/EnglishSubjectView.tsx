@@ -40,6 +40,7 @@ import {
 } from '../utils/extendedDictionary'
 import { DragScrollRow } from './DragScrollRow'
 import { ListeningExamPlayer } from './ListeningExamPlayer'
+import { loadViewState, saveViewState } from '../utils/viewMemory'
 
 export type EnglishViewTab = 'practice' | 'sentences' | 'grammar' | 'vocabBook' | 'dictionary'
 
@@ -103,21 +104,53 @@ export const EnglishSubjectView: React.FC<EnglishSubjectViewProps> = ({
   onRemoveVocab,
   onToggleVocabMastered,
 }) => {
-  const [activeTab, setActiveTab] = useState<EnglishViewTab>('practice')
-  const [chapterId, setChapterId] = useState<EnglishChapterId>(chapters[0]?.id || 'vocab')
-  const [tier, setTier] = useState<'全部' | DifficultyTier>('全部')
-  const [onlyBookmarked, setOnlyBookmarked] = useState(false)
-  const [onlyAudio, setOnlyAudio] = useState(false)
-  const [page, setPage] = useState(1)
+  const enInit = useMemo(
+    () =>
+      loadViewState('english-view', {
+        activeTab: 'practice' as EnglishViewTab,
+        chapterId: (chapters[0]?.id || 'vocab') as EnglishChapterId,
+        tier: '全部' as '全部' | DifficultyTier,
+        onlyBookmarked: false,
+        onlyAudio: false,
+        page: 1,
+        listeningExamMode: true,
+        highlightCet: true,
+        selectedMap: {} as Record<string, number>,
+        openExpMap: {} as Record<string, boolean>,
+      }),
+    [chapters],
+  )
+
+  const [activeTab, setActiveTab] = useState<EnglishViewTab>(enInit.activeTab)
+  const [chapterId, setChapterId] = useState<EnglishChapterId>(enInit.chapterId)
+  const [tier, setTier] = useState<'全部' | DifficultyTier>(enInit.tier)
+  const [onlyBookmarked, setOnlyBookmarked] = useState(enInit.onlyBookmarked)
+  const [onlyAudio, setOnlyAudio] = useState(enInit.onlyAudio)
+  const [page, setPage] = useState(enInit.page)
 
   // 四级考场模式（默认开启：隐藏听力原文与题干问题，仅显示 A/B/C/D 选项）
-  const [listeningExamMode, setListeningExamMode] = useState(true)
+  const [listeningExamMode, setListeningExamMode] = useState(enInit.listeningExamMode)
   // 四六级词汇高亮开关（默认开启）
-  const [highlightCet, setHighlightCet] = useState(true)
+  const [highlightCet, setHighlightCet] = useState(enInit.highlightCet)
 
-  // 单题已选选项记录
-  const [selectedMap, setSelectedMap] = useState<Record<string, number>>({})
-  const [openExpMap, setOpenExpMap] = useState<Record<string, boolean>>({})
+  // 单题已选选项记录（实时记忆，切换学科或刷新不丢失）
+  const [selectedMap, setSelectedMap] = useState<Record<string, number>>(enInit.selectedMap)
+  const [openExpMap, setOpenExpMap] = useState<Record<string, boolean>>(enInit.openExpMap)
+
+  useEffect(() => {
+    saveViewState('english-view', {
+      activeTab,
+      chapterId,
+      tier,
+      onlyBookmarked,
+      onlyAudio,
+      page,
+      listeningExamMode,
+      highlightCet,
+      selectedMap,
+      openExpMap,
+    })
+  }, [activeTab, chapterId, tier, onlyBookmarked, onlyAudio, page, listeningExamMode, highlightCet, selectedMap, openExpMap])
 
   // 万词级日常 + 四六级扩展词典懒加载
   const [extendedWords, setExtendedWords] = useState<UnifiedDictEntry[]>([])

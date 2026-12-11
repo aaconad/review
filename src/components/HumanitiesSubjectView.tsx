@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import {
+  AlertTriangle,
   BookOpen,
   Bookmark,
   Check,
@@ -10,9 +11,11 @@ import {
   EyeOff,
   FileText,
   HelpCircle,
+  ScrollText,
   Sparkles,
   XCircle,
 } from 'lucide-react'
+import { loadViewState, saveViewState } from '../utils/viewMemory'
 
 export interface HumanitiesTopic {
   id: string
@@ -41,12 +44,24 @@ export interface HumanitiesQuiz {
   explanation: string
 }
 
+export type HumanitiesEssayType = '简答题' | '材料题' | '论述题' | '思考题'
+
 export interface HumanitiesEssay {
   id: string
+  type?: HumanitiesEssayType
+  scoreLabel?: string
+  source?: string
   title: string
+  material?: string
   question: string
   framework: string[]
   keywords: string[]
+}
+
+export interface HumanitiesExamStructureItem {
+  label: string
+  detail: string
+  total: string
 }
 
 export interface HumanitiesSubjectData {
@@ -55,6 +70,9 @@ export interface HumanitiesSubjectData {
   subtitle: string
   examLabel: string
   accent: 'red' | 'emerald'
+  sourceNote?: string
+  excludedNote?: string
+  examStructure?: HumanitiesExamStructureItem[]
   topics: HumanitiesTopic[]
   flashcards: HumanitiesFlashcard[]
   quizzes: HumanitiesQuiz[]
@@ -110,13 +128,62 @@ export const HumanitiesSubjectView: React.FC<HumanitiesSubjectViewProps> = ({
   onToggleSolved,
   onToggleBookmark,
 }) => {
-  const [tab, setTab] = useState<HumTab>('topics')
-  const [maskCloze, setMaskCloze] = useState(false)
-  const [fcIdx, setFcIdx] = useState(0)
+  const memKey = `hum-view:${data.key}`
+  const initMem = useMemo(
+    () =>
+      loadViewState(memKey, {
+        tab: 'topics' as HumTab,
+        maskCloze: false,
+        fcIdx: 0,
+        selectedMap: {} as Record<string, number>,
+        onlyBookmarked: false,
+        openEssays: {} as Record<string, boolean>,
+        essayTypeFilter: '全部' as '全部' | HumanitiesEssayType,
+      }),
+    [memKey],
+  )
+
+  const [tab, setTab] = useState<HumTab>(initMem.tab)
+  const [maskCloze, setMaskCloze] = useState(initMem.maskCloze)
+  const [fcIdx, setFcIdx] = useState(initMem.fcIdx)
   const [fcFlipped, setFcFlipped] = useState(false)
-  const [selectedMap, setSelectedMap] = useState<Record<string, number>>({})
-  const [onlyBookmarked, setOnlyBookmarked] = useState(false)
-  const [openEssays, setOpenEssays] = useState<Record<string, boolean>>({})
+  const [selectedMap, setSelectedMap] = useState<Record<string, number>>(initMem.selectedMap)
+  const [onlyBookmarked, setOnlyBookmarked] = useState(initMem.onlyBookmarked)
+  const [openEssays, setOpenEssays] = useState<Record<string, boolean>>(initMem.openEssays)
+  const [essayTypeFilter, setEssayTypeFilter] = useState<'全部' | HumanitiesEssayType>(initMem.essayTypeFilter)
+
+  // 切换习概/军理时加载各自记忆
+  useEffect(() => {
+    const saved = loadViewState(memKey, {
+      tab: 'topics' as HumTab,
+      maskCloze: false,
+      fcIdx: 0,
+      selectedMap: {} as Record<string, number>,
+      onlyBookmarked: false,
+      openEssays: {} as Record<string, boolean>,
+      essayTypeFilter: '全部' as '全部' | HumanitiesEssayType,
+    })
+    setTab(saved.tab)
+    setMaskCloze(saved.maskCloze)
+    setFcIdx(saved.fcIdx)
+    setFcFlipped(false)
+    setSelectedMap(saved.selectedMap)
+    setOnlyBookmarked(saved.onlyBookmarked)
+    setOpenEssays(saved.openEssays)
+    setEssayTypeFilter(saved.essayTypeFilter)
+  }, [memKey])
+
+  useEffect(() => {
+    saveViewState(memKey, {
+      tab,
+      maskCloze,
+      fcIdx,
+      selectedMap,
+      onlyBookmarked,
+      openEssays,
+      essayTypeFilter,
+    })
+  }, [memKey, tab, maskCloze, fcIdx, selectedMap, onlyBookmarked, openEssays, essayTypeFilter])
 
   const isRed = data.accent === 'red'
   const heroCls = isRed
@@ -128,25 +195,38 @@ export const HumanitiesSubjectView: React.FC<HumanitiesSubjectViewProps> = ({
     return onlyBookmarked ? data.quizzes.filter((q) => bookmarkedIds.includes(q.id)) : data.quizzes
   }, [data.quizzes, onlyBookmarked, bookmarkedIds])
 
+  const essayTypes = useMemo(() => {
+    const set = new Set<HumanitiesEssayType>()
+    for (const e of data.essays) {
+      if (e.type) set.add(e.type)
+    }
+    return Array.from(set)
+  }, [data.essays])
+
+  const filteredEssays = useMemo(() => {
+    if (essayTypeFilter === '全部') return data.essays
+    return data.essays.filter((e) => e.type === essayTypeFilter)
+  }, [data.essays, essayTypeFilter])
+
   const correctCount = useMemo(
     () =>
       data.quizzes.filter((q) => selectedMap[q.id] !== undefined && selectedMap[q.id] === q.correctIndex).length,
     [data.quizzes, selectedMap],
   )
 
-  const curCard = data.flashcards[Math.min(fcIdx, data.flashcards.length - 1)]
+  const curCard = data.flashcards[Math.min(fcIdx, Math.max(0, data.flashcards.length - 1))]
 
   return (
     <div className="space-y-5">
       {/* 头部横幅 */}
-      <section className={`bg-gradient-to-br ${heroCls} text-white rounded-3xl p-5 sm:p-6 shadow-lg`}>
+      <section className={`bg-gradient-to-br ${heroCls} text-white rounded-3xl p-5 sm:p-6 shadow-lg space-y-4`}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-2 text-xs font-semibold bg-white/15 px-3 py-0.5 rounded-full">
               {data.examLabel}
             </div>
             <h2 className="text-xl sm:text-2xl font-extrabold">{data.title}</h2>
-            <p className="text-xs sm:text-sm text-white/85 max-w-2xl">{data.subtitle}</p>
+            <p className="text-xs sm:text-sm text-white/85 max-w-3xl">{data.subtitle}</p>
           </div>
           <div className="flex gap-2">
             <div className="bg-white/15 rounded-2xl px-3.5 py-2 text-center">
@@ -154,22 +234,61 @@ export const HumanitiesSubjectView: React.FC<HumanitiesSubjectViewProps> = ({
               <div className="font-bold text-base">{data.topics.length} 章</div>
             </div>
             <div className="bg-white/15 rounded-2xl px-3.5 py-2 text-center">
-              <div className="text-[10px] text-white/80">已刷选择</div>
+              <div className="text-[10px] text-white/80">主观大题</div>
+              <div className="font-bold text-base">{data.essays.length} 题</div>
+            </div>
+            <div className="bg-white/15 rounded-2xl px-3.5 py-2 text-center">
+              <div className="text-[10px] text-white/80">客观自测</div>
               <div className="font-bold text-base">
                 {data.quizzes.filter((q) => solvedIds.includes(q.id)).length}/{data.quizzes.length}
               </div>
             </div>
           </div>
         </div>
+
+        {/* 考试题型与分值分布 */}
+        {data.examStructure && data.examStructure.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-white/15">
+            {data.examStructure.map((item) => (
+              <div key={item.label} className="rounded-2xl bg-black/20 border border-white/15 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-amber-200">{item.label}</div>
+                  <div className="text-[11px] text-white/80">{item.detail}</div>
+                </div>
+                <span className="font-mono text-sm font-extrabold text-white bg-white/15 px-2.5 py-1 rounded-xl">
+                  {item.total}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* 考纲范围/来源提示 */}
+        {(data.excludedNote || data.sourceNote) && (
+          <div className="flex flex-wrap gap-2 text-xs">
+            {data.excludedNote && (
+              <div className="inline-flex items-center gap-1.5 bg-amber-400/20 border border-amber-300/40 text-amber-100 px-3 py-1.5 rounded-xl">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-300" />
+                <span>{data.excludedNote}</span>
+              </div>
+            )}
+            {data.sourceNote && (
+              <div className="inline-flex items-center gap-1.5 bg-white/12 border border-white/20 text-white/90 px-3 py-1.5 rounded-xl">
+                <ScrollText className="w-3.5 h-3.5 shrink-0" />
+                <span>{data.sourceNote}</span>
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       {/* 四大功能切换栏 */}
       <nav className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-0.5">
         {([
           { id: 'topics', label: `专题脉络 & 挖空速记 (${data.topics.length})`, icon: <BookOpen className="w-4 h-4" /> },
+          { id: 'essays', label: `简答/材料/论述真题库 (${data.essays.length}题)`, icon: <HelpCircle className="w-4 h-4" /> },
           { id: 'flashcards', label: `高频速记闪卡 (${data.flashcards.length})`, icon: <Sparkles className="w-4 h-4" /> },
-          { id: 'quiz', label: `客观题自测 (${data.quizzes.length}题)`, icon: <FileText className="w-4 h-4" /> },
-          { id: 'essays', label: `论述大题框架 (${data.essays.length}题)`, icon: <HelpCircle className="w-4 h-4" /> },
+          { id: 'quiz', label: `概念自测 (${data.quizzes.length}题)`, icon: <FileText className="w-4 h-4" /> },
         ] as const).map((item) => (
           <button
             key={item.id}
@@ -205,7 +324,7 @@ export const HumanitiesSubjectView: React.FC<HumanitiesSubjectViewProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {data.topics.map((tp) => (
               <div key={tp.id} className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-5 space-y-3">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${isRed ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>
                     {tp.unit}
                   </span>
@@ -293,7 +412,7 @@ export const HumanitiesSubjectView: React.FC<HumanitiesSubjectViewProps> = ({
         <div className="space-y-4">
           <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs sm:text-sm text-slate-600">
-              本次作答正确：<strong className="text-emerald-700">{correctCount}</strong> / {Object.keys(selectedMap).length} 题
+              本次作答正确：<strong className="text-emerald-700">{correctCount}</strong> / {Object.keys(selectedMap).length} 题（自动记忆已选状态）
             </div>
             <button
               onClick={() => setOnlyBookmarked((v) => !v)}
@@ -382,19 +501,67 @@ export const HumanitiesSubjectView: React.FC<HumanitiesSubjectViewProps> = ({
         </div>
       )}
 
-      {/* 4. 论述大题框架 */}
+      {/* 4. 简答 / 材料 / 论述主观真题库 */}
       {tab === 'essays' && (
         <div className="space-y-4">
-          {data.essays.map((e, idx) => {
+          {essayTypes.length > 0 && (
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(['全部', ...essayTypes] as const).map((t) => {
+                  const count = t === '全部' ? data.essays.length : data.essays.filter((e) => e.type === t).length
+                  return (
+                    <button
+                      key={t}
+                      onClick={() => setEssayTypeFilter(t)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                        essayTypeFilter === t
+                          ? activeTabCls
+                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      {t} ({count})
+                    </button>
+                  )
+                })}
+              </div>
+              <button
+                onClick={() => {
+                  const allOpen = filteredEssays.every((e) => openEssays[e.id])
+                  const next = { ...openEssays }
+                  for (const e of filteredEssays) next[e.id] = !allOpen
+                  setOpenEssays(next)
+                }}
+                className="text-xs font-semibold text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-xl bg-slate-100"
+              >
+                {filteredEssays.every((e) => openEssays[e.id]) ? '全部收起答案' : '全部展开答案'}
+              </button>
+            </div>
+          )}
+
+          {filteredEssays.map((e, idx) => {
             const open = !!openEssays[e.id]
             return (
               <div key={e.id} className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-5 space-y-3">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="space-y-1">
-                    <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${isRed ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>
-                      必背论述 #{idx + 1} · {e.title}
-                    </span>
-                    <h4 className="text-sm sm:text-base font-bold text-slate-900 leading-relaxed">{e.question}</h4>
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${isRed ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>
+                        {e.type || '必背大题'} #{idx + 1}
+                      </span>
+                      {e.scoreLabel && (
+                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                          {e.scoreLabel}
+                        </span>
+                      )}
+                      {e.source && (
+                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                          {e.source}
+                        </span>
+                      )}
+                    </div>
+                    <h4 className="text-sm sm:text-base font-bold text-slate-900 leading-relaxed">
+                      {e.title}
+                    </h4>
                   </div>
                   <button
                     onClick={() => setOpenEssays((m) => ({ ...m, [e.id]: !m[e.id] }))}
@@ -402,6 +569,17 @@ export const HumanitiesSubjectView: React.FC<HumanitiesSubjectViewProps> = ({
                   >
                     {open ? '收起要点' : '展开得分框架'}
                   </button>
+                </div>
+
+                {e.material && (
+                  <div className="rounded-2xl bg-[#FAF8F4] border border-slate-200/90 p-3.5 text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                    <div className="text-[11px] font-bold text-slate-500 mb-1">【给定材料】</div>
+                    {e.material}
+                  </div>
+                )}
+
+                <div className="text-xs sm:text-sm font-semibold text-slate-800 leading-relaxed whitespace-pre-line">
+                  {e.question}
                 </div>
 
                 <div className="flex flex-wrap gap-1.5">

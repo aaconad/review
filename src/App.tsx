@@ -1,14 +1,18 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
+  Bell,
   BookA,
   Calculator,
+  Clock,
   Code2,
-  GraduationCap,
   Grid2x2,
   Home,
   Landmark,
+  Pause,
+  Play,
   Shield,
+  X,
 } from 'lucide-react'
 import { ALL_PYTHON_PROBLEMS, PYTHON_CHAPTERS, PYTHON_SORTING_SUMMARY } from './data/python'
 import { ALL_CALCULUS_PROBLEMS, CALCULUS_CHAPTERS } from './data/calculus'
@@ -36,6 +40,14 @@ import {
 } from './components/EnglishSubjectView'
 import { HumanitiesSubjectView } from './components/HumanitiesSubjectView'
 import { ReviewHome, type DailyStudyCard } from './components/ReviewHome'
+import { WhuLogo } from './components/WhuLogo'
+import { useGlobalPomodoro } from './utils/pomodoroStore'
+import {
+  loadScrollPosition,
+  loadViewState,
+  saveScrollPosition,
+  saveViewState,
+} from './utils/viewMemory'
 
 type PageKey = 'home' | 'python' | 'calculus' | 'linalg' | 'english' | 'xigai' | 'military'
 
@@ -175,14 +187,68 @@ function loadStore(): AllStoredData {
   return DEFAULT_STORE
 }
 
+function routeKeyOf(r: RouteState): string {
+  if (r.page === 'python' || r.page === 'calculus' || r.page === 'linalg') {
+    return `${r.page}:${r.chapterId}:${r.tab}`
+  }
+  return r.page
+}
+
 export function App() {
-  const [route, setRoute] = useState<RouteState>(() => parseHash())
+  const [route, setRoute] = useState<RouteState>(() => {
+    const rawHash = window.location.hash.replace(/^#\/?/, '')
+    if (rawHash) return parseHash()
+    return loadViewState<RouteState>('last-route', { page: 'home', chapterId: 1, tab: 'visual' })
+  })
   const [store, setStore] = useState<AllStoredData>(() => loadStore())
+  const pomodoro = useGlobalPomodoro()
+  const routeRef = useRef(route)
+  routeRef.current = route
+
+  // 同步当前路由到本地记忆与各科最后停留位置
+  useEffect(() => {
+    saveViewState('last-route', route)
+    if (route.page === 'python' || route.page === 'calculus' || route.page === 'linalg') {
+      saveViewState(`subject-last:${route.page}`, { chapterId: route.chapterId, tab: route.tab })
+    }
+    const targetHash = buildHash(route)
+    if (window.location.hash !== targetHash) {
+      window.history.replaceState(null, '', targetHash)
+    }
+  }, [route])
+
+  // 实时记录滚动位置（节流），返回该页或刷新时精准恢复
+  useEffect(() => {
+    let timer: number | null = null
+    const onScroll = () => {
+      if (timer !== null) return
+      timer = window.setTimeout(() => {
+        timer = null
+        saveScrollPosition(routeKeyOf(routeRef.current), window.scrollY)
+      }, 180)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      if (timer !== null) window.clearTimeout(timer)
+    }
+  }, [])
+
+  // 切换路由或刷新时恢复目标视图上次的滚动位置
+  useEffect(() => {
+    const savedY = loadScrollPosition(routeKeyOf(route))
+    const raf = window.requestAnimationFrame(() => {
+      window.setTimeout(() => {
+        window.scrollTo({ top: savedY, behavior: 'instant' as ScrollBehavior })
+      }, 40)
+    })
+    return () => window.cancelAnimationFrame(raf)
+  }, [route.page, route.chapterId, route.tab])
 
   useEffect(() => {
     const onHashChange = () => {
+      saveScrollPosition(routeKeyOf(routeRef.current), window.scrollY)
       setRoute(parseHash())
-      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
     }
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
@@ -197,12 +263,29 @@ export function App() {
   }, [store])
 
   const navigate = (next: RouteState) => {
+    saveScrollPosition(routeKeyOf(routeRef.current), window.scrollY)
     setRoute(next)
     const targetHash = buildHash(next)
     if (window.location.hash !== targetHash) {
       window.location.hash = targetHash
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  // 切回某个学科时优先恢复该学科上次停留的章节与 Tab
+  const openSubjectWithMemory = (page: PageKey, overrideTab?: MathTabId) => {
+    if (page === 'python' || page === 'calculus' || page === 'linalg') {
+      const saved = loadViewState<{ chapterId: number; tab: MathTabId }>(`subject-last:${page}`, {
+        chapterId: 1,
+        tab: 'visual',
+      })
+      navigate({
+        page,
+        chapterId: saved.chapterId || 1,
+        tab: overrideTab ?? saved.tab ?? 'visual',
+      })
+      return
+    }
+    navigate({ page, chapterId: 1, tab: 'visual' })
   }
 
   const toggleMathProgress = (
@@ -518,9 +601,7 @@ export function App() {
             onClick={() => navigate({ page: 'home', chapterId: 1, tab: 'visual' })}
             className="flex items-center gap-2.5 text-left group min-w-0"
           >
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-[#1E3A8A] text-white flex items-center justify-center shadow-sm shrink-0 group-hover:bg-[#172554] transition">
-              <GraduationCap className="w-5 h-5" />
-            </div>
+            <WhuLogo className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 drop-shadow-sm group-hover:scale-105 transition" />
             <div className="min-w-0">
               <h1 className="font-bold text-sm sm:text-base tracking-tight text-slate-900 truncate">
                 {headerTitle}
@@ -544,7 +625,7 @@ export function App() {
               return (
                 <button
                   key={nav.key}
-                  onClick={() => navigate({ page: nav.key, chapterId: 1, tab: 'visual' })}
+                  onClick={() => openSubjectWithMemory(nav.key)}
                   className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition ${
                     active
                       ? `${nav.cls} text-white border-transparent shadow-sm`
@@ -558,18 +639,66 @@ export function App() {
             })}
           </div>
 
-          {/* 手机端右上角返回首页 */}
-          {route.page !== 'home' && (
+          {/* 全局实时番茄钟迷你胶囊 + 手机端返回首页 */}
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
-              onClick={() => navigate({ page: 'home', chapterId: 1, tab: 'visual' })}
-              className="md:hidden shrink-0 inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700"
+              onClick={pomodoro.startOrPause}
+              title={pomodoro.isRunning ? '点击暂停番茄钟' : '点击开始 25+5 番茄钟'}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-mono font-bold border transition ${
+                pomodoro.isRunning
+                  ? pomodoro.mode === 'break'
+                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                    : 'bg-rose-600 text-white border-rose-600 shadow-sm'
+                  : 'bg-white text-slate-700 border-slate-200 hover:border-rose-300'
+              }`}
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              首页
+              <Clock className="w-3.5 h-3.5" />
+              <span>
+                {String(Math.floor(pomodoro.secondsLeft / 60)).padStart(2, '0')}:
+                {String(pomodoro.secondsLeft % 60).padStart(2, '0')}
+              </span>
+              {pomodoro.isRunning ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
             </button>
-          )}
+
+            {route.page !== 'home' && (
+              <button
+                onClick={() => navigate({ page: 'home', chapterId: 1, tab: 'visual' })}
+                className="md:hidden shrink-0 inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                首页
+              </button>
+            )}
+          </div>
         </div>
       </header>
+
+      {/* 番茄钟完成全局提示横幅 */}
+      {pomodoro.lastFinishedNotice && (
+        <div className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white px-4 py-2.5 shadow-md">
+          <div className="max-w-6xl mx-auto flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold">
+            <div className="flex items-center gap-2">
+              <Bell className="w-4 h-4 shrink-0 animate-bounce" />
+              <span>{pomodoro.lastFinishedNotice}</span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                onClick={pomodoro.startOrPause}
+                className="px-3 py-1 rounded-lg bg-white text-emerald-800 text-xs font-bold hover:bg-emerald-50"
+              >
+                立即开始下一阶段
+              </button>
+              <button
+                onClick={pomodoro.dismissNotice}
+                className="p-1 rounded-lg hover:bg-white/15"
+                aria-label="关闭提醒"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 主体内容区 */}
       <main className="max-w-6xl w-full mx-auto px-3.5 sm:px-6 pt-4 sm:pt-6 pb-24 md:pb-10 flex-1">
@@ -577,13 +706,14 @@ export function App() {
           <ReviewHome
             stats={homeStats}
             dailyCards={dailyCardsPool}
+            pomodoro={pomodoro}
             onToggleDailyCardMastered={handleToggleDailyCardMastered}
-            onOpenPython={(tab = 'visual') => navigate({ page: 'python', chapterId: 1, tab })}
-            onOpenCalculus={(tab = 'visual') => navigate({ page: 'calculus', chapterId: 1, tab })}
-            onOpenLinalg={(tab = 'visual') => navigate({ page: 'linalg', chapterId: 1, tab })}
-            onOpenEnglish={() => navigate({ page: 'english', chapterId: 1, tab: 'visual' })}
-            onOpenXigai={() => navigate({ page: 'xigai', chapterId: 1, tab: 'visual' })}
-            onOpenMilitary={() => navigate({ page: 'military', chapterId: 1, tab: 'visual' })}
+            onOpenPython={(tab) => openSubjectWithMemory('python', tab)}
+            onOpenCalculus={(tab) => openSubjectWithMemory('calculus', tab)}
+            onOpenLinalg={(tab) => openSubjectWithMemory('linalg', tab)}
+            onOpenEnglish={() => openSubjectWithMemory('english')}
+            onOpenXigai={() => openSubjectWithMemory('xigai')}
+            onOpenMilitary={() => openSubjectWithMemory('military')}
           />
         )}
 
@@ -711,7 +841,7 @@ export function App() {
             return (
               <button
                 key={item.key}
-                onClick={() => navigate({ page: item.key, chapterId: 1, tab: 'visual' })}
+                onClick={() => openSubjectWithMemory(item.key)}
                 className={`flex flex-col items-center justify-center py-1 rounded-xl transition ${
                   active ? `${item.activeCls} font-bold` : 'text-slate-500 font-medium'
                 }`}

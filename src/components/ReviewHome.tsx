@@ -3,6 +3,8 @@ import {
   Activity,
   ArrowRight,
   Award,
+  Bell,
+  BellOff,
   BookA,
   Bookmark,
   BookOpen,
@@ -32,6 +34,7 @@ import {
 } from '../data/subjects'
 import { MathFormula, MathText } from './MathText'
 import type { MathTabId } from './MathSubjectShell'
+import type { GlobalPomodoroAPI } from '../utils/pomodoroStore'
 
 export interface DailyStudyCard {
   id: string
@@ -67,6 +70,7 @@ export interface HomeDashboardStats {
 interface ReviewHomeProps {
   stats: HomeDashboardStats
   dailyCards: DailyStudyCard[]
+  pomodoro: GlobalPomodoroAPI
   onToggleDailyCardMastered: (card: DailyStudyCard) => void
   onOpenPython: (tab?: MathTabId) => void
   onOpenCalculus: (tab?: MathTabId) => void
@@ -129,6 +133,7 @@ const ACCENT_STYLES: Record<
 export const ReviewHome: React.FC<ReviewHomeProps> = ({
   stats,
   dailyCards,
+  pomodoro,
   onToggleDailyCardMastered,
   onOpenPython,
   onOpenCalculus,
@@ -150,12 +155,6 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
   const [newTaskTitle, setNewTaskTitle] = useState('')
   const [newTaskSubject, setNewTaskSubject] = useState('Python')
 
-  // 番茄钟
-  const [pomoPreset, setPomoPreset] = useState<number>(25)
-  const [secondsLeft, setSecondsLeft] = useState<number>(25 * 60)
-  const [isRunning, setIsRunning] = useState<boolean>(false)
-  const [pomoCount, setPomoCount] = useState<number>(() => loadJSON(POMO_COUNT_KEY, 0))
-
   // 六科智能进度同步碎片抽考卡
   const [dailyFilter, setDailyFilter] = useState<'smart' | SubjectInfo['id']>('smart')
   const [dailyCardIdx, setDailyCardIdx] = useState<number>(0)
@@ -176,29 +175,6 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
       // ignore
     }
   }, [examDates])
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(POMO_COUNT_KEY, JSON.stringify(pomoCount))
-    } catch {
-      // ignore
-    }
-  }, [pomoCount])
-
-  useEffect(() => {
-    if (!isRunning) return
-    const timer = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setIsRunning(false)
-          if (pomoPreset >= 15) setPomoCount((c) => c + 1)
-          return 0
-        }
-        return prev - 1
-      })
-    }, 1000)
-    return () => window.clearInterval(timer)
-  }, [isRunning, pomoPreset])
 
   const examSchedule = useMemo(() => {
     return SUBJECTS_LIST.map((s) => ({
@@ -223,15 +199,9 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
     setNewTaskTitle('')
   }
 
-  const selectPreset = (mins: number) => {
-    setIsRunning(false)
-    setPomoPreset(mins)
-    setSecondsLeft(mins * 60)
-  }
-
-  const mm = String(Math.floor(secondsLeft / 60)).padStart(2, '0')
-  const ss = String(secondsLeft % 60).padStart(2, '0')
-  const pomoRatio = 1 - secondsLeft / (pomoPreset * 60)
+  const mm = String(Math.floor(pomodoro.secondsLeft / 60)).padStart(2, '0')
+  const ss = String(pomodoro.secondsLeft % 60).padStart(2, '0')
+  const pomoRatio = pomodoro.durationSec > 0 ? 1 - pomodoro.secondsLeft / pomodoro.durationSec : 0
   const circleC = 2 * Math.PI * 46
 
   const activeDailyPool = useMemo(() => {
@@ -816,15 +786,15 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
         </div>
 
         <div className="lg:col-span-5 space-y-5">
-          {/* 番茄专注计时器 */}
+          {/* 全局持久化 25+5 番茄专注计时器（切换页面持续计时 + 浏览器通知） */}
           <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-5 space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <Clock className="w-5 h-5 text-rose-500" />
-                番茄专注计时器
+                番茄专注计时器（跨页运行）
               </h3>
               <span className="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full">
-                已完成 {pomoCount} 颗 🍅
+                已完成 {pomodoro.completedCount} 颗 🍅
               </span>
             </div>
 
@@ -837,7 +807,7 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
                     cy="54"
                     r="46"
                     fill="none"
-                    stroke={pomoPreset === 5 ? '#059669' : '#1E3A8A'}
+                    stroke={pomodoro.mode === 'break' ? '#059669' : '#1E3A8A'}
                     strokeWidth="8"
                     strokeLinecap="round"
                     strokeDasharray={circleC}
@@ -848,21 +818,27 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
                   <span className="font-mono text-lg sm:text-xl font-extrabold text-slate-900">
                     {mm}:{ss}
                   </span>
+                  <span className="text-[10px] font-semibold text-slate-400">
+                    {pomodoro.mode === 'break' ? '5m 休息' : '25m 专注'}
+                  </span>
                 </div>
               </div>
 
               <div className="flex-1 space-y-2">
                 <div className="flex flex-wrap gap-1.5">
-                  {[
-                    { m: 25, label: '25m 刷题' },
-                    { m: 15, label: '15m 背词' },
-                    { m: 5, label: '5m 休息' },
-                  ].map((p) => (
+                  {([
+                    { id: 'focus', label: '25m 专注' },
+                    { id: 'break', label: '5m 休息' },
+                  ] as const).map((p) => (
                     <button
-                      key={p.m}
-                      onClick={() => selectPreset(p.m)}
-                      className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg border ${
-                        pomoPreset === p.m ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]' : 'bg-slate-50 text-slate-600 border-slate-200'
+                      key={p.id}
+                      onClick={() => pomodoro.switchMode(p.id)}
+                      className={`text-[11px] font-semibold px-3 py-1 rounded-lg border transition ${
+                        pomodoro.mode === p.id
+                          ? p.id === 'break'
+                            ? 'bg-emerald-600 text-white border-emerald-600'
+                            : 'bg-[#1E3A8A] text-white border-[#1E3A8A]'
+                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
                       }`}
                     >
                       {p.label}
@@ -871,20 +847,50 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
                 </div>
                 <div className="flex items-center gap-2">
                   <button
-                    onClick={() => setIsRunning((r) => !r)}
-                    className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold ${
-                      isRunning ? 'bg-amber-500 text-white' : 'bg-[#1E3A8A] text-white'
+                    onClick={pomodoro.startOrPause}
+                    className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold transition ${
+                      pomodoro.isRunning
+                        ? 'bg-amber-500 text-white hover:bg-amber-600'
+                        : pomodoro.mode === 'break'
+                          ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                          : 'bg-[#1E3A8A] text-white hover:bg-[#172554]'
                     }`}
                   >
-                    {isRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                    {isRunning ? '暂停' : '开始专注'}
+                    {pomodoro.isRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                    {pomodoro.isRunning ? '暂停' : pomodoro.mode === 'break' ? '开始休息' : '开始专注'}
                   </button>
                   <button
-                    onClick={() => selectPreset(pomoPreset)}
+                    onClick={pomodoro.reset}
+                    title="重置当前阶段"
                     className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50"
                   >
                     <RotateCcw className="w-4 h-4" />
                   </button>
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <span className="text-[11px] text-slate-500">
+                    切换科目或刷新页面仍持续计时
+                  </span>
+                  {pomodoro.notificationPermission !== 'unsupported' && (
+                    <button
+                      onClick={pomodoro.requestNotificationPermission}
+                      className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-lg border transition ${
+                        pomodoro.notificationPermission === 'granted'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                      }`}
+                    >
+                      {pomodoro.notificationPermission === 'granted' ? (
+                        <>
+                          <Bell className="w-3 h-3" /> 通知已开
+                        </>
+                      ) : (
+                        <>
+                          <BellOff className="w-3 h-3" /> 开启通知
+                        </>
+                      )}
+                    </button>
+                  )}
                 </div>
               </div>
             </div>

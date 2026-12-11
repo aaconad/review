@@ -41,6 +41,7 @@ import type {
 import { EQUIV_INFINITESIMALS } from '../data/ch1Knowledge'
 import { MathFormula, MathText } from './MathText'
 import { DragScrollRow } from './DragScrollRow'
+import { loadViewState, saveViewState } from '../utils/viewMemory'
 
 export type MathTabId =
   | 'visual'
@@ -302,18 +303,35 @@ export const MathSubjectShell: React.FC<MathSubjectShellProps> = ({
 }) => {
   const chapter = chapters.find((c) => c.id === activeChapterId) || chapters[0]
 
+  const memKey = `math:${subjectKey}:ch${chapter.id}`
+  const initMem = useMemo(
+    () =>
+      loadViewState(memKey, {
+        selectedSection: '全部',
+        fcIdx: 0,
+        scope: 'chapter' as 'chapter' | 'all',
+        tier: '全部' as '全部' | DifficultyTier,
+        searchKw: '',
+        onlyBookmarked: false,
+        viewMode: 'list' as 'list' | 'focus',
+        page: 1,
+        focusIdx: 0,
+      }),
+    [memKey],
+  )
+
   // 知识点小节筛选
-  const [selectedSection, setSelectedSection] = useState('全部')
+  const [selectedSection, setSelectedSection] = useState(initMem.selectedSection)
   const [showEquivTable, setShowEquivTable] = useState(true)
 
   // 解题技巧折叠
-  const [expandedTechId, setExpandedTechId] = useState<string>('')
+  const [expandedTechId, setExpandedTechId] = useState<string>(chapter.techniques[0]?.id || '')
 
   // 闪卡状态
-  const [fcIdx, setFcIdx] = useState(0)
+  const [fcIdx, setFcIdx] = useState(initMem.fcIdx)
   const [fcFlipped, setFcFlipped] = useState(false)
   const [fcOnlyUnlearned, setFcOnlyUnlearned] = useState(false)
-  const [fcOrder, setFcOrder] = useState<string[]>([])
+  const [fcOrder, setFcOrder] = useState<string[]>(() => chapter.flashcards.map((c) => c.id))
 
   // 闯关状态
   const [activeQuest, setActiveQuest] = useState<MathQuestLevel | null>(null)
@@ -322,26 +340,57 @@ export const MathSubjectShell: React.FC<MathSubjectShellProps> = ({
   const [qAnswers, setQAnswers] = useState<boolean[]>([])
   const [qFinished, setQFinished] = useState(false)
 
-  // 刷题馆状态
-  const [scope, setScope] = useState<'chapter' | 'all'>('chapter')
-  const [tier, setTier] = useState<'全部' | DifficultyTier>('全部')
-  const [searchKw, setSearchKw] = useState('')
-  const [onlyBookmarked, setOnlyBookmarked] = useState(false)
-  const [viewMode, setViewMode] = useState<'list' | 'focus'>('list')
-  const [page, setPage] = useState(1)
-  const [focusIdx, setFocusIdx] = useState(0)
+  // 刷题馆状态（实时记忆页码、题号与筛选）
+  const [scope, setScope] = useState<'chapter' | 'all'>(initMem.scope)
+  const [tier, setTier] = useState<'全部' | DifficultyTier>(initMem.tier)
+  const [searchKw, setSearchKw] = useState(initMem.searchKw)
+  const [onlyBookmarked, setOnlyBookmarked] = useState(initMem.onlyBookmarked)
+  const [viewMode, setViewMode] = useState<'list' | 'focus'>(initMem.viewMode)
+  const [page, setPage] = useState(initMem.page)
+  const [focusIdx, setFocusIdx] = useState(initMem.focusIdx)
 
-  // 切换章节时重置局部状态
+  // 切换章节时自动恢复该章节上次记忆的刷题/闪卡位置
   useEffect(() => {
-    setSelectedSection('全部')
+    const saved = loadViewState(memKey, {
+      selectedSection: '全部',
+      fcIdx: 0,
+      scope: 'chapter' as 'chapter' | 'all',
+      tier: '全部' as '全部' | DifficultyTier,
+      searchKw: '',
+      onlyBookmarked: false,
+      viewMode: 'list' as 'list' | 'focus',
+      page: 1,
+      focusIdx: 0,
+    })
+    setSelectedSection(saved.selectedSection)
     setExpandedTechId(chapter.techniques[0]?.id || '')
     setFcOrder(chapter.flashcards.map((c) => c.id))
-    setFcIdx(0)
+    setFcIdx(saved.fcIdx)
     setFcFlipped(false)
     setActiveQuest(null)
-    setPage(1)
-    setFocusIdx(0)
-  }, [chapter.id, subjectKey])
+    setScope(saved.scope)
+    setTier(saved.tier)
+    setSearchKw(saved.searchKw)
+    setOnlyBookmarked(saved.onlyBookmarked)
+    setViewMode(saved.viewMode)
+    setPage(saved.page)
+    setFocusIdx(saved.focusIdx)
+  }, [memKey, chapter.id, subjectKey])
+
+  // 实时写入本地记忆
+  useEffect(() => {
+    saveViewState(memKey, {
+      selectedSection,
+      fcIdx,
+      scope,
+      tier,
+      searchKw,
+      onlyBookmarked,
+      viewMode,
+      page,
+      focusIdx,
+    })
+  }, [memKey, selectedSection, fcIdx, scope, tier, searchKw, onlyBookmarked, viewMode, page, focusIdx])
 
   const primaryBg =
     accent === 'indigo'
