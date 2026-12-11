@@ -82,7 +82,6 @@ interface ReviewHomeProps {
 
 const TASKS_KEY = 'review-hub-tasks-v2'
 const EXAMS_KEY = 'review-hub-exams-v2'
-const POMO_COUNT_KEY = 'review-hub-pomo-count-v1'
 
 function loadJSON<T>(key: string, fallback: T): T {
   try {
