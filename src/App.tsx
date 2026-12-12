@@ -4,13 +4,10 @@ import {
   Bell,
   BookA,
   Calculator,
-  Clock,
   Code2,
   Grid2x2,
   Home,
   Landmark,
-  Pause,
-  Play,
   Shield,
   X,
 } from 'lucide-react'
@@ -41,6 +38,7 @@ import {
 import { HumanitiesSubjectView } from './components/HumanitiesSubjectView'
 import { ReviewHome, type DailyStudyCard } from './components/ReviewHome'
 import { WhuLogo } from './components/WhuLogo'
+import { FloatingPomodoroBall } from './components/FloatingPomodoroBall'
 import { useGlobalPomodoro } from './utils/pomodoroStore'
 import {
   loadScrollPosition,
@@ -639,37 +637,16 @@ export function App() {
             })}
           </div>
 
-          {/* 全局实时番茄钟迷你胶囊 + 手机端返回首页 */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          {/* 手机端返回首页 */}
+          {route.page !== 'home' && (
             <button
-              onClick={pomodoro.startOrPause}
-              title={pomodoro.isRunning ? '点击暂停番茄钟' : '点击开始 25+5 番茄钟'}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-mono font-bold border transition ${
-                pomodoro.isRunning
-                  ? pomodoro.mode === 'break'
-                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                    : 'bg-rose-600 text-white border-rose-600 shadow-sm'
-                  : 'bg-white text-slate-700 border-slate-200 hover:border-rose-300'
-              }`}
+              onClick={() => navigate({ page: 'home', chapterId: 1, tab: 'visual' })}
+              className="md:hidden shrink-0 inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700"
             >
-              <Clock className="w-3.5 h-3.5" />
-              <span>
-                {String(Math.floor(pomodoro.secondsLeft / 60)).padStart(2, '0')}:
-                {String(pomodoro.secondsLeft % 60).padStart(2, '0')}
-              </span>
-              {pomodoro.isRunning ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+              <ArrowLeft className="w-3.5 h-3.5" />
+              首页
             </button>
-
-            {route.page !== 'home' && (
-              <button
-                onClick={() => navigate({ page: 'home', chapterId: 1, tab: 'visual' })}
-                className="md:hidden shrink-0 inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                首页
-              </button>
-            )}
-          </div>
+          )}
         </div>
       </header>
 
@@ -853,6 +830,8 @@ export function App() {
           })}
         </div>
       </nav>
+      {/* 全站常驻可拖拽番茄钟悬浮球 */}
+      <FloatingPomodoroBall pomodoro={pomodoro} />
     </div>
   )
 }
