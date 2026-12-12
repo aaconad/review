@@ -12,6 +12,16 @@
     --accent-amber: #D97706;
     --accent-emerald: #059669;
     --accent-rose: #E11D48;
+    --grid-line: rgba(30, 58, 138, 0.045);
+  }
+
+  html.dark {
+    --paper-bg: #0B1120;
+    --card-bg: #111827;
+    --ink-primary: #E2E8F0;
+    --ink-secondary: #94A3B8;
+    --grid-line: rgba(148, 163, 184, 0.06);
+    color-scheme: dark;
   }
 
   html {
@@ -24,15 +34,265 @@
     background-color: var(--paper-bg);
     color: var(--ink-primary);
     overflow-x: hidden;
+    transition: background-color 0.28s ease, color 0.28s ease;
   }
 }
 
 /* 优雅的方格坐标纸微纹理 */
 .bg-math-grid {
   background-image:
-    linear-gradient(to right, rgba(30, 58, 138, 0.042) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(30, 58, 138, 0.042) 1px, transparent 1px);
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
   background-size: 28px 28px;
+}
+
+/* ==================== 东湖夜色 · 暗夜护眼模式适配 ==================== */
+html.dark body,
+html.dark .bg-\[\#FAF8F4\] {
+  background-color: #0B1120 !important;
+  color: #E2E8F0 !important;
+}
+
+html.dark .bg-\[\#FAF8F4\]\/92,
+html.dark .bg-\[\#FAF8F4\]\/90 {
+  background-color: rgba(11, 17, 32, 0.88) !important;
+}
+
+html.dark .bg-white,
+html.dark .bg-white\/95,
+html.dark .bg-white\/96,
+html.dark .bg-white\/90,
+html.dark .bg-white\/85,
+html.dark .bg-white\/70 {
+  background-color: rgba(17, 24, 39, 0.92) !important;
+}
+
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/60,
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-100 {
+  background-color: rgba(30, 41, 59, 0.72) !important;
+}
+
+html.dark .border-slate-200,
+html.dark .border-slate-200\/90,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-300\/90,
+html.dark .border-slate-100 {
+  border-color: rgba(51, 65, 85, 0.78) !important;
+}
+
+html.dark .text-slate-900,
+html.dark .text-slate-800 {
+  color: #F1F5F9 !important;
+}
+
+html.dark .text-slate-700,
+html.dark .text-slate-600 {
+  color: #CBD5E1 !important;
+}
+
+html.dark .text-slate-500,
+html.dark .text-slate-400 {
+  color: #94A3B8 !important;
+}
+
+html.dark .bg-blue-50\/40,
+html.dark .bg-blue-50,
+html.dark .bg-indigo-50 {
+  background-color: rgba(30, 58, 138, 0.28) !important;
+}
+
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/40,
+html.dark .bg-emerald-50\/70 {
+  background-color: rgba(6, 78, 59, 0.28) !important;
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/70 {
+  background-color: rgba(120, 53, 15, 0.28) !important;
+}
+
+html.dark .bg-rose-50,
+html.dark .bg-rose-50\/70,
+html.dark .bg-red-50 {
+  background-color: rgba(136, 19, 55, 0.28) !important;
+}
+
+html.dark .text-\[\#1E3A8A\] {
+  color: #93C5FD !important;
+}
+
+html.dark .text-emerald-800,
+html.dark .text-emerald-700,
+html.dark .text-emerald-950 {
+  color: #6EE7B7 !important;
+}
+
+html.dark .text-amber-800,
+html.dark .text-amber-900,
+html.dark .text-amber-700 {
+  color: #FCD34D !important;
+}
+
+html.dark .text-rose-700,
+html.dark .text-rose-800,
+html.dark .text-rose-900,
+html.dark .text-red-700 {
+  color: #FDA4AF !important;
+}
+
+html.dark .text-indigo-700,
+html.dark .text-indigo-800 {
+  color: #A5B4FC !important;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: rgba(15, 23, 42, 0.85) !important;
+  color: #F1F5F9 !important;
+  border-color: rgba(71, 85, 105, 0.8) !important;
+}
+
+/* ==================== 珞珈数智微交互与高级质感 ==================== */
+@keyframes heroGradientShift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.hero-animated-bg {
+  background: linear-gradient(125deg, #0F2557 0%, #1E3A8A 35%, #1D4ED8 68%, #134E4A 100%);
+  background-size: 220% 220%;
+  animation: heroGradientShift 14s ease infinite;
+}
+
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-page-enter {
+  animation: pageEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.luojia-card {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+}
+
+.luojia-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px -10px rgba(30, 58, 138, 0.14), 0 4px 10px -4px rgba(15, 23, 42, 0.06);
+}
+
+html.dark .luojia-card:hover {
+  box-shadow: 0 14px 30px -10px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(147, 197, 253, 0.18);
+}
+
+.btn-spring {
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.btn-spring:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+@keyframes popCorrect {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.028); }
+  100% { transform: scale(1); }
+}
+
+.animate-pop-correct {
+  animation: popCorrect 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes shakeWrong {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+
+.animate-shake-wrong {
+  animation: shakeWrong 0.34s ease-in-out;
+}
+
+@keyframes sakuraDrift {
+  0% {
+    transform: translate3d(0, -12px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.72;
+  }
+  85% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translate3d(42px, 210px, 0) rotate(260deg);
+    opacity: 0;
+  }
+}
+
+.sakura-petal {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 70% 30% 70% 30% / 60% 40% 60% 40%;
+  background: linear-gradient(135deg, rgba(251, 207, 232, 0.85), rgba(251, 113, 133, 0.55));
+  animation: sakuraDrift linear infinite;
+}
+
+@keyframes floatUpFade {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.88);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -6px) scale(1.04);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -56px) scale(0.96);
+  }
+}
+
+.animate-float-xp {
+  animation: floatUpFade 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes pomoPulseFocus {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.35), 0 10px 25px -5px rgba(225, 29, 72, 0.25); }
+  50% { box-shadow: 0 0 0 10px rgba(225, 29, 72, 0), 0 12px 28px -5px rgba(225, 29, 72, 0.35); }
+}
+
+@keyframes pomoPulseBreak {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.35), 0 10px 25px -5px rgba(5, 150, 105, 0.25); }
+  50% { box-shadow: 0 0 0 10px rgba(5, 150, 105, 0), 0 12px 28px -5px rgba(5, 150, 105, 0.35); }
+}
+
+.pomo-halo-focus {
+  animation: pomoPulseFocus 2.4s ease-in-out infinite;
+}
+
+.pomo-halo-break {
+  animation: pomoPulseBreak 2.4s ease-in-out infinite;
 }
 
 /* KaTeX 视觉微调：兼顾桌面印刷级质感与手机端可读性 */
@@ -96,6 +356,10 @@ input[type="range"].math-slider {
   background: #E2E8F0;
   outline: none;
   touch-action: pan-y;
+}
+
+html.dark input[type="range"].math-slider {
+  background: #334155;
 }
 
 input[type="range"].math-slider::-webkit-slider-thumb {

@@ -35,6 +35,14 @@ import {
 import { MathFormula, MathText } from './MathText'
 import type { MathTabId } from './MathSubjectShell'
 import type { GlobalPomodoroAPI } from '../utils/pomodoroStore'
+import {
+  getRankForXp,
+  loadFxProfile,
+  PROFILE_EVENT_NAME,
+  triggerFlipFx,
+  triggerMasterFx,
+  type GamificationProfile,
+} from '../utils/fxEngine'
 
 export interface DailyStudyCard {
   id: string
@@ -158,6 +166,20 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
   const [dailyFilter, setDailyFilter] = useState<'smart' | SubjectInfo['id']>('smart')
   const [dailyCardIdx, setDailyCardIdx] = useState<number>(0)
   const [dailyFlipped, setDailyFlipped] = useState(false)
+  const [fxProfile, setFxProfile] = useState<GamificationProfile>(() => loadFxProfile())
+
+  useEffect(() => {
+    const onProfile = (e: Event) => {
+      const detail = (e as CustomEvent<GamificationProfile>).detail
+      if (detail) setFxProfile(detail)
+    }
+    window.addEventListener(PROFILE_EVENT_NAME, onProfile)
+    return () => window.removeEventListener(PROFILE_EVENT_NAME, onProfile)
+  }, [])
+
+  const rank = getRankForXp(fxProfile.xp)
+  const rankSpan = Math.max(1, rank.nextXp - rank.minXp)
+  const rankPct = Math.min(100, Math.round(((fxProfile.xp - rank.minXp) / rankSpan) * 100))
 
   useEffect(() => {
     try {
@@ -221,8 +243,31 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
   return (
     <div className="space-y-6">
       {/* 1. 顶部期末倒计时总控 Hero */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#1E3A8A] via-[#1D4ED8] to-[#172554] text-white p-5 sm:p-7 shadow-xl shadow-blue-900/15">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      <section className="hero-animated-bg relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#1E3A8A] via-[#1D4ED8] to-[#172554] text-white p-5 sm:p-7 shadow-xl shadow-blue-900/15">
+        {/* 轻盈飘落的珞珈樱花花瓣装饰 */}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+          {[
+            { left: '8%', delay: '0s', dur: '11s', size: 11 },
+            { left: '24%', delay: '2.5s', dur: '13s', size: 9 },
+            { left: '46%', delay: '1.2s', dur: '12s', size: 12 },
+            { left: '68%', delay: '4.1s', dur: '14s', size: 10 },
+            { left: '84%', delay: '0.8s', dur: '10.5s', size: 11 },
+            { left: '93%', delay: '3.2s', dur: '12.5s', size: 9 },
+          ].map((p, i) => (
+            <span
+              key={i}
+              className="sakura-petal"
+              style={{
+                left: p.left,
+                width: p.size,
+                height: p.size * 0.72,
+                animationDelay: p.delay,
+                animationDuration: p.dur,
+              }}
+            />
+          ))}
+        </div>
+        <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-2.5 max-w-2xl">
             <div className="inline-flex flex-wrap items-center gap-2 text-xs font-semibold bg-white/15 backdrop-blur-sm border border-white/15 px-3 py-1 rounded-full text-blue-100">
               <Award className="w-3.5 h-3.5 text-amber-300" />
@@ -240,40 +285,68 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <button
                 onClick={() => onOpenPython('visual')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold shadow-sm hover:bg-amber-300 transition"
+                className="btn-spring inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold shadow-sm hover:bg-amber-300 transition"
               >
                 Python (6章·首考) <ArrowRight className="w-3.5 h-3.5" />
               </button>
               <button
                 onClick={() => onOpenCalculus('visual')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-[#1E3A8A] text-xs sm:text-sm font-bold shadow-sm hover:bg-blue-50 transition"
+                className="btn-spring inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-[#1E3A8A] text-xs sm:text-sm font-bold shadow-sm hover:bg-blue-50 transition"
               >
                 高数 B 上 (7章) <ArrowRight className="w-3.5 h-3.5" />
               </button>
               <button
                 onClick={() => onOpenLinalg('visual')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-500 text-white text-xs sm:text-sm font-bold hover:bg-indigo-400 transition"
+                className="btn-spring inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-500 text-white text-xs sm:text-sm font-bold hover:bg-indigo-400 transition"
               >
                 线代 A (5章) <ArrowRight className="w-3.5 h-3.5" />
               </button>
               <button
                 onClick={onOpenEnglish}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500 text-white text-xs sm:text-sm font-bold hover:bg-rose-400 transition"
+                className="btn-spring inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500 text-white text-xs sm:text-sm font-bold hover:bg-rose-400 transition"
               >
                 大学英语 (6题型) <ArrowRight className="w-3.5 h-3.5" />
               </button>
               <button
                 onClick={onOpenXigai}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-600/90 text-white text-xs sm:text-sm font-bold hover:bg-red-500 transition"
+                className="btn-spring inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-600/90 text-white text-xs sm:text-sm font-bold hover:bg-red-500 transition"
               >
                 习概速记 <ArrowRight className="w-3.5 h-3.5" />
               </button>
               <button
                 onClick={onOpenMilitary}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600/90 text-white text-xs sm:text-sm font-bold hover:bg-emerald-500 transition"
+                className="btn-spring inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600/90 text-white text-xs sm:text-sm font-bold hover:bg-emerald-500 transition"
               >
                 军理速记 <ArrowRight className="w-3.5 h-3.5" />
               </button>
+            </div>
+
+            {/* 珞珈学神 XP 段位成长条 */}
+            <div
+              data-testid="home-xp-bar"
+              className="mt-2 max-w-xl rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md px-3.5 py-2.5 space-y-1.5"
+            >
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-1.5 font-bold">
+                  <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] ${rank.badgeCls}`}>
+                    {rank.icon} Lv.{rank.level} {rank.title}
+                  </span>
+                  {fxProfile.combo >= 2 && (
+                    <span className="text-[11px] font-bold text-amber-300">
+                      🔥 {fxProfile.combo}连击
+                    </span>
+                  )}
+                </div>
+                <span className="font-mono text-[11px] text-blue-100">
+                  {fxProfile.xp} / {rank.nextXp} XP
+                </span>
+              </div>
+              <div className="h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-amber-300 via-pink-300 to-emerald-300 transition-all duration-500"
+                  style={{ width: `${Math.max(4, rankPct)}%` }}
+                />
+              </div>
             </div>
           </div>
 
@@ -281,6 +354,10 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
           <div className="shrink-0 bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-4 sm:p-5 min-w-[240px] flex sm:flex-col items-center sm:items-start justify-between gap-3">
             <div>
               <div className="text-xs text-blue-200 flex items-center gap-1.5">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-300 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-400" />
+                </span>
                 <CalendarDays className="w-3.5 h-3.5" />
                 下一场考试倒计时
               </div>
@@ -299,67 +376,37 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
         </div>
 
         {/* 6 宫格总进度看板 */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3 mt-5 pt-5 border-t border-white/15">
-          <button
-            onClick={() => onOpenPython('practice')}
-            className="text-left bg-white/10 hover:bg-white/15 rounded-2xl p-3 transition"
-          >
-            <div className="text-[11px] text-amber-200">Python（首考）</div>
-            <div className="text-lg font-bold mt-0.5">
-              {stats.pythonSolved}
-              <span className="text-xs font-normal text-blue-200"> / {stats.pythonTotal}</span>
-            </div>
-          </button>
-          <button
-            onClick={() => onOpenCalculus('practice')}
-            className="text-left bg-white/10 hover:bg-white/15 rounded-2xl p-3 transition"
-          >
-            <div className="text-[11px] text-blue-200">高数 B 上</div>
-            <div className="text-lg font-bold mt-0.5">
-              {stats.calculusSolved}
-              <span className="text-xs font-normal text-blue-200"> / {stats.calculusTotal}</span>
-            </div>
-          </button>
-          <button
-            onClick={() => onOpenLinalg('practice')}
-            className="text-left bg-white/10 hover:bg-white/15 rounded-2xl p-3 transition"
-          >
-            <div className="text-[11px] text-blue-200">线性代数 A</div>
-            <div className="text-lg font-bold mt-0.5">
-              {stats.linalgSolved}
-              <span className="text-xs font-normal text-blue-200"> / {stats.linalgTotal}</span>
-            </div>
-          </button>
-          <button
-            onClick={onOpenEnglish}
-            className="text-left bg-white/10 hover:bg-white/15 rounded-2xl p-3 transition"
-          >
-            <div className="text-[11px] text-blue-200">大学英语 / 词本</div>
-            <div className="text-lg font-bold mt-0.5">
-              {stats.englishSolved}/{stats.englishTotal}
-              <span className="text-[11px] font-normal text-amber-200 ml-1">({stats.vocabCount}词)</span>
-            </div>
-          </button>
-          <button
-            onClick={onOpenXigai}
-            className="text-left bg-white/10 hover:bg-white/15 rounded-2xl p-3 transition"
-          >
-            <div className="text-[11px] text-red-200">习概自测</div>
-            <div className="text-lg font-bold mt-0.5">
-              {stats.xigaiSolved}
-              <span className="text-xs font-normal text-blue-200"> / {stats.xigaiTotal}</span>
-            </div>
-          </button>
-          <button
-            onClick={onOpenMilitary}
-            className="text-left bg-white/10 hover:bg-white/15 rounded-2xl p-3 transition"
-          >
-            <div className="text-[11px] text-emerald-200">军理自测</div>
-            <div className="text-lg font-bold mt-0.5">
-              {stats.militarySolved}
-              <span className="text-xs font-normal text-blue-200"> / {stats.militaryTotal}</span>
-            </div>
-          </button>
+        <div className="relative grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3 mt-5 pt-5 border-t border-white/15">
+          {([
+            { label: 'Python（首考）', labelCls: 'text-amber-200', barCls: 'bg-amber-300', solved: stats.pythonSolved, total: stats.pythonTotal, extra: '', onClick: () => onOpenPython('practice') },
+            { label: '高数 B 上', labelCls: 'text-blue-200', barCls: 'bg-sky-300', solved: stats.calculusSolved, total: stats.calculusTotal, extra: '', onClick: () => onOpenCalculus('practice') },
+            { label: '线性代数 A', labelCls: 'text-blue-200', barCls: 'bg-indigo-300', solved: stats.linalgSolved, total: stats.linalgTotal, extra: '', onClick: () => onOpenLinalg('practice') },
+            { label: '大学英语 / 词本', labelCls: 'text-blue-200', barCls: 'bg-rose-300', solved: stats.englishSolved, total: stats.englishTotal, extra: `(${stats.vocabCount}词)`, onClick: onOpenEnglish },
+            { label: '习概自测', labelCls: 'text-red-200', barCls: 'bg-red-300', solved: stats.xigaiSolved, total: stats.xigaiTotal, extra: '', onClick: onOpenXigai },
+            { label: '军理自测', labelCls: 'text-emerald-200', barCls: 'bg-emerald-300', solved: stats.militarySolved, total: stats.militaryTotal, extra: '', onClick: onOpenMilitary },
+          ] as const).map((g) => {
+            const pct = g.total > 0 ? Math.min(100, Math.round((g.solved / g.total) * 100)) : 0
+            return (
+              <button
+                key={g.label}
+                onClick={g.onClick}
+                className="btn-spring text-left bg-white/10 hover:bg-white/15 rounded-2xl p-3 transition space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className={`text-[11px] truncate ${g.labelCls}`}>{g.label}</span>
+                  <span className="text-[10px] font-mono text-white/75">{pct}%</span>
+                </div>
+                <div className="text-lg font-bold leading-tight">
+                  {g.solved}
+                  <span className="text-xs font-normal text-blue-200"> / {g.total}</span>
+                  {g.extra && <span className="text-[11px] font-normal text-amber-200 ml-1">{g.extra}</span>}
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
+                  <div className={`h-full rounded-full ${g.barCls} transition-all duration-500`} style={{ width: `${pct}%` }} />
+                </div>
+              </button>
+            )
+          })}
         </div>
       </section>
 
@@ -375,6 +422,7 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
           {examSchedule.map(({ subject, date, days }) => {
             const isReady = subject.status === 'ready'
+            const isNext = subject.id === nearestExam.subject.id
             return (
               <div
                 key={subject.id}
@@ -386,12 +434,19 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
                   else if (subject.id === 'xigai') onOpenXigai()
                   else if (subject.id === 'military') onOpenMilitary()
                 }}
-                className={`rounded-2xl border p-3 transition ${
-                  isReady
-                    ? 'cursor-pointer bg-blue-50/40 border-blue-200 hover:border-[#1E3A8A]'
-                    : 'bg-slate-50/70 border-slate-200/80'
+                className={`luojia-card relative rounded-2xl border p-3 transition ${
+                  isNext
+                    ? 'cursor-pointer bg-amber-50/70 border-amber-300 ring-2 ring-amber-400/60 shadow-md'
+                    : isReady
+                      ? 'cursor-pointer bg-blue-50/40 border-blue-200 hover:border-[#1E3A8A]'
+                      : 'bg-slate-50/70 border-slate-200/80'
                 }`}
               >
+                {isNext && (
+                  <span className="absolute -top-2 right-2.5 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500 text-white shadow-sm">
+                    下一场
+                  </span>
+                )}
                 <div className="flex items-center justify-between gap-1">
                   <span className="font-mono text-xs font-extrabold text-[#1E3A8A]">
                     {date.slice(5).replace('-', '.')}
@@ -434,15 +489,29 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
             const curDate = examDates[sub.id] || sub.defaultExamDate
             const dLeft = daysUntil(curDate)
 
+            const topBandCls =
+              sub.accent === 'amber'
+                ? 'from-amber-400 to-orange-500'
+                : sub.accent === 'blue'
+                  ? 'from-[#1E3A8A] to-sky-500'
+                  : sub.accent === 'indigo'
+                    ? 'from-indigo-600 to-violet-500'
+                    : sub.accent === 'rose'
+                      ? 'from-rose-500 to-pink-500'
+                      : sub.accent === 'emerald'
+                        ? 'from-emerald-600 to-teal-500'
+                        : 'from-slate-500 to-slate-400'
+
             return (
               <div
                 key={sub.id}
-                className={`bg-white rounded-3xl border p-5 shadow-sm transition-all flex flex-col justify-between gap-4 ${
+                className={`luojia-card relative overflow-hidden bg-white rounded-3xl border p-5 shadow-sm transition-all flex flex-col justify-between gap-4 ${
                   isReady
                     ? `border-slate-300/90 ${style.borderHover} shadow-md`
                     : 'border-slate-200/80 bg-white/85'
                 }`}
               >
+                <div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${topBandCls}`} />
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="space-y-1">
@@ -752,9 +821,12 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
                 }`}
               >
                 <button
-                  onClick={() =>
+                  onClick={(e) => {
+                    if (!task.done) {
+                      triggerMasterFx('任务达成 +15 XP', 15, e.clientX, e.clientY)
+                    }
                     setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, done: !t.done } : t)))
-                  }
+                  }}
                   className="flex items-center gap-2.5 text-left flex-1 min-w-0"
                 >
                   <span
@@ -950,7 +1022,10 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
             {dailyCard && (
               <>
                 <div
-                  onClick={() => setDailyFlipped((f) => !f)}
+                  onClick={() => {
+                    triggerFlipFx()
+                    setDailyFlipped((f) => !f)
+                  }}
                   className={`cursor-pointer rounded-2xl p-4 border transition min-h-[145px] flex flex-col justify-between gap-2 ${
                     dailyFlipped ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]' : 'bg-[#FAF8F4] text-slate-800 border-slate-200 hover:border-blue-300'
                   }`}
@@ -983,8 +1058,13 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
                 {/* 双向同步已掌握按钮 */}
                 <div className="flex items-center justify-between gap-2">
                   <button
-                    onClick={() => onToggleDailyCardMastered(dailyCard)}
-                    className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold border transition ${
+                    onClick={(e) => {
+                      if (!dailyCard.mastered) {
+                        triggerMasterFx('已同步掌握 +12 XP', 12, e.clientX, e.clientY)
+                      }
+                      onToggleDailyCardMastered(dailyCard)
+                    }}
+                    className={`btn-spring flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold border transition ${
                       dailyCard.mastered
                         ? 'bg-emerald-600 text-white border-emerald-600'
                         : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'

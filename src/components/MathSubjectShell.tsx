@@ -42,6 +42,13 @@ import { EQUIV_INFINITESIMALS } from '../data/ch1Knowledge'
 import { MathFormula, MathText } from './MathText'
 import { DragScrollRow } from './DragScrollRow'
 import { loadViewState, saveViewState } from '../utils/viewMemory'
+import {
+  triggerCelebrateFx,
+  triggerCorrectFx,
+  triggerFlipFx,
+  triggerMasterFx,
+  triggerWrongFx,
+} from '../utils/fxEngine'
 
 export type MathTabId =
   | 'visual'
@@ -141,7 +148,7 @@ const MathProblemCard: React.FC<{
 
   return (
     <div
-      className={`bg-white rounded-3xl border border-slate-200/90 border-l-4 ${tierStyle.border} shadow-sm p-4 sm:p-6 space-y-3.5 transition hover:shadow-md`}
+      className={`luojia-card bg-white rounded-3xl border border-slate-200/90 border-l-4 ${tierStyle.border} shadow-sm p-4 sm:p-6 space-y-3.5 transition hover:shadow-md`}
     >
       <div className="flex flex-wrap items-start justify-between gap-2.5">
         <div className="space-y-1.5 min-w-0">
@@ -177,8 +184,13 @@ const MathProblemCard: React.FC<{
             {bookmarked ? '已收藏' : '收藏'}
           </button>
           <button
-            onClick={onToggleSolved}
-            className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-xl border transition ${
+            onClick={(e) => {
+              if (!solved) {
+                triggerMasterFx('刷题打卡 +12 XP', 12, e.clientX, e.clientY)
+              }
+              onToggleSolved()
+            }}
+            className={`btn-spring inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-xl border transition ${
               solved
                 ? 'bg-emerald-600 text-white border-emerald-600'
                 : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-400 hover:text-emerald-700'
@@ -605,7 +617,7 @@ export const MathSubjectShell: React.FC<MathSubjectShellProps> = ({
               return (
                 <div
                   key={item.id}
-                  className={`bg-white rounded-2xl border p-4 sm:p-5 space-y-3 transition ${
+                  className={`luojia-card bg-white rounded-2xl border p-4 sm:p-5 space-y-3 transition ${
                     mastered ? 'border-emerald-300 bg-emerald-50/15' : 'border-slate-200/90 shadow-sm'
                   }`}
                 >
@@ -622,8 +634,13 @@ export const MathSubjectShell: React.FC<MathSubjectShellProps> = ({
                       </h4>
                     </div>
                     <button
-                      onClick={() => onToggleProgress('masteredKnowledge', item.id)}
-                      className={`shrink-0 inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-xl border transition ${
+                      onClick={(e) => {
+                        if (!mastered) {
+                          triggerMasterFx('掌握考点 +10 XP', 10, e.clientX, e.clientY)
+                        }
+                        onToggleProgress('masteredKnowledge', item.id)
+                      }}
+                      className={`btn-spring shrink-0 inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-xl border transition ${
                         mastered
                           ? 'bg-emerald-600 text-white border-emerald-600'
                           : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-400'
@@ -907,7 +924,13 @@ export const MathSubjectShell: React.FC<MathSubjectShellProps> = ({
                 <span>点击卡片翻转 ↻</span>
               </div>
 
-              <div onClick={() => setFcFlipped((f) => !f)} className="perspective-1200 cursor-pointer select-none">
+              <div
+                onClick={() => {
+                  triggerFlipFx()
+                  setFcFlipped((f) => !f)
+                }}
+                className="perspective-1200 cursor-pointer select-none"
+              >
                 <div
                   className={`relative w-full min-h-[290px] sm:min-h-[320px] transition-transform duration-500 transform-style-3d ${
                     fcFlipped ? 'rotate-y-180' : ''
@@ -961,8 +984,13 @@ export const MathSubjectShell: React.FC<MathSubjectShellProps> = ({
                   上一张
                 </button>
                 <button
-                  onClick={() => onToggleProgress('knownFlashcards', curFlashcard.id)}
-                  className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition ${
+                  onClick={(e) => {
+                    if (!progress.knownFlashcards.includes(curFlashcard.id)) {
+                      triggerMasterFx('闪卡牢记 +10 XP', 10, e.clientX, e.clientY)
+                    }
+                    onToggleProgress('knownFlashcards', curFlashcard.id)
+                  }}
+                  className={`btn-spring inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition ${
                     progress.knownFlashcards.includes(curFlashcard.id)
                       ? 'bg-emerald-600 text-white border-emerald-600'
                       : 'bg-white text-emerald-700 border-emerald-300'
@@ -1059,19 +1087,25 @@ export const MathSubjectShell: React.FC<MathSubjectShellProps> = ({
                         {q.options.map((opt, idx) => {
                           let cls = 'border-slate-200 bg-white hover:border-blue-300 text-slate-800'
                           if (answered) {
-                            if (idx === q.correctIndex) cls = 'border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold'
-                            else if (idx === selectedOpt) cls = 'border-rose-400 bg-rose-50 text-rose-900'
+                            if (idx === q.correctIndex) cls = 'border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold animate-pop-correct'
+                            else if (idx === selectedOpt) cls = 'border-rose-400 bg-rose-50 text-rose-900 animate-shake-wrong'
                             else cls = 'border-slate-200 bg-slate-50 text-slate-400'
                           }
                           return (
                             <button
                               key={idx}
                               disabled={answered}
-                              onClick={() => {
+                              onClick={(e) => {
                                 setSelectedOpt(idx)
-                                setQAnswers((prev) => [...prev, idx === q.correctIndex])
+                                const isRight = idx === q.correctIndex
+                                setQAnswers((prev) => [...prev, isRight])
+                                if (isRight) {
+                                  triggerCorrectFx(e.clientX, e.clientY, 15)
+                                } else {
+                                  triggerWrongFx()
+                                }
                               }}
-                              className={`w-full text-left px-4 py-3 rounded-2xl border-2 transition flex items-center gap-3 ${cls}`}
+                              className={`btn-spring w-full text-left px-4 py-3 rounded-2xl border-2 transition flex items-center gap-3 ${cls}`}
                             >
                               <span className="shrink-0 w-7 h-7 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center">
                                 {String.fromCharCode(65 + idx)}
@@ -1111,6 +1145,9 @@ export const MathSubjectShell: React.FC<MathSubjectShellProps> = ({
                                   if (score > (progress.questScores[activeQuest.id] ?? 0)) {
                                     onSaveQuestScore(activeQuest.id, score)
                                   }
+                                  if (score === activeQuest.questions.length) {
+                                    triggerCelebrateFx(`🏆 太棒了！${activeQuest.title} 满分通关`)
+                                  }
                                   setQFinished(true)
                                 }
                               }}
@@ -1136,7 +1173,7 @@ export const MathSubjectShell: React.FC<MathSubjectShellProps> = ({
                 return (
                   <div
                     key={quest.id}
-                    className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-5 flex flex-col justify-between gap-4 hover:border-blue-300 transition"
+                    className="luojia-card bg-white rounded-3xl border border-slate-200/90 shadow-sm p-5 flex flex-col justify-between gap-4 hover:border-blue-300 transition"
                   >
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between">

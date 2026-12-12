@@ -41,6 +41,7 @@ import {
 import { DragScrollRow } from './DragScrollRow'
 import { ListeningExamPlayer } from './ListeningExamPlayer'
 import { loadViewState, saveViewState } from '../utils/viewMemory'
+import { triggerCorrectFx, triggerWrongFx } from '../utils/fxEngine'
 
 export type EnglishViewTab = 'practice' | 'sentences' | 'grammar' | 'vocabBook' | 'dictionary'
 
@@ -696,7 +697,7 @@ export const EnglishSubjectView: React.FC<EnglishSubjectViewProps> = ({
               return (
                 <div
                   key={q.id}
-                  className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-4 sm:p-6 space-y-3.5"
+                  className="luojia-card bg-white rounded-3xl border border-slate-200/90 shadow-sm p-4 sm:p-6 space-y-3.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -774,19 +775,27 @@ export const EnglishSubjectView: React.FC<EnglishSubjectViewProps> = ({
                       {q.options.map((opt, idx) => {
                         let cls = 'border-slate-200 bg-white hover:border-rose-300 text-slate-800'
                         if (answered) {
-                          if (idx === q.correctIndex) cls = 'border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold'
-                          else if (idx === chosen) cls = 'border-rose-400 bg-rose-50 text-rose-900'
+                          if (idx === q.correctIndex) cls = 'border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold animate-pop-correct'
+                          else if (idx === chosen) cls = 'border-rose-400 bg-rose-50 text-rose-900 animate-shake-wrong'
                           else cls = 'border-slate-200 bg-slate-50 text-slate-400'
                         }
                         const cleanOpt = opt.replace(/^[A-D]\.\s*/, '')
                         return (
                           <button
                             key={idx}
-                            onClick={() => {
+                            onClick={(e) => {
+                              const alreadyPicked = selectedMap[q.id] === idx
                               setSelectedMap((m) => ({ ...m, [q.id]: idx }))
+                              if (!alreadyPicked) {
+                                if (idx === q.correctIndex) {
+                                  triggerCorrectFx(e.clientX, e.clientY, 10)
+                                } else {
+                                  triggerWrongFx()
+                                }
+                              }
                               if (!solved) onToggleSolved(q.id)
                             }}
-                            className={`text-left px-3.5 py-2.5 rounded-xl border-2 text-xs sm:text-sm transition flex items-start gap-2.5 ${cls}`}
+                            className={`btn-spring text-left px-3.5 py-2.5 rounded-xl border-2 text-xs sm:text-sm transition flex items-start gap-2.5 ${cls}`}
                           >
                             <span className="shrink-0 w-6 h-6 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center mt-0.5">
                               {String.fromCharCode(65 + idx)}

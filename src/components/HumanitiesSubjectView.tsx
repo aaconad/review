@@ -16,6 +16,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import { loadViewState, saveViewState } from '../utils/viewMemory'
+import { triggerCorrectFx, triggerFlipFx, triggerWrongFx } from '../utils/fxEngine'
 
 export interface HumanitiesTopic {
   id: string
@@ -103,8 +104,11 @@ const ClozeLine: React.FC<{ text: string; masked: boolean }> = ({ text, masked }
             <button
               key={idx}
               type="button"
-              onClick={() => setRevealed((r) => ({ ...r, [idx]: !r[idx] }))}
-              className={`mx-0.5 px-1.5 py-0.5 rounded-md font-bold transition text-left inline ${
+              onClick={() => {
+                triggerFlipFx()
+                setRevealed((r) => ({ ...r, [idx]: !r[idx] }))
+              }}
+              className={`btn-spring mx-0.5 px-1.5 py-0.5 rounded-md font-bold transition text-left inline ${
                 isHidden
                   ? 'bg-slate-800 text-transparent select-none hover:bg-slate-700 border-b-2 border-amber-400'
                   : 'bg-amber-100/90 text-amber-950 border-b border-amber-400'
@@ -323,7 +327,7 @@ export const HumanitiesSubjectView: React.FC<HumanitiesSubjectViewProps> = ({
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {data.topics.map((tp) => (
-              <div key={tp.id} className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-5 space-y-3">
+              <div key={tp.id} className="luojia-card bg-white rounded-3xl border border-slate-200/90 shadow-sm p-5 space-y-3">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${isRed ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>
                     {tp.unit}
@@ -360,7 +364,13 @@ export const HumanitiesSubjectView: React.FC<HumanitiesSubjectViewProps> = ({
             </span>
             <span>点击卡片翻转 ↻</span>
           </div>
-          <div onClick={() => setFcFlipped((f) => !f)} className="perspective-1200 cursor-pointer select-none">
+          <div
+            onClick={() => {
+              triggerFlipFx()
+              setFcFlipped((f) => !f)
+            }}
+            className="perspective-1200 cursor-pointer select-none"
+          >
             <div
               className={`relative w-full min-h-[260px] transition-transform duration-500 transform-style-3d ${
                 fcFlipped ? 'rotate-y-180' : ''
@@ -431,7 +441,7 @@ export const HumanitiesSubjectView: React.FC<HumanitiesSubjectViewProps> = ({
               const ok = chosen === q.correctIndex
               const bookmarked = bookmarkedIds.includes(q.id)
               return (
-                <div key={q.id} className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-4 sm:p-5 space-y-3">
+                <div key={q.id} className="luojia-card bg-white rounded-3xl border border-slate-200/90 shadow-sm p-4 sm:p-5 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-lg bg-slate-900 text-white">
@@ -456,18 +466,26 @@ export const HumanitiesSubjectView: React.FC<HumanitiesSubjectViewProps> = ({
                     {q.options.map((opt, idx) => {
                       let cls = 'border-slate-200 bg-white hover:border-slate-400 text-slate-800'
                       if (answered) {
-                        if (idx === q.correctIndex) cls = 'border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold'
-                        else if (idx === chosen) cls = 'border-rose-400 bg-rose-50 text-rose-900'
+                        if (idx === q.correctIndex) cls = 'border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold animate-pop-correct'
+                        else if (idx === chosen) cls = 'border-rose-400 bg-rose-50 text-rose-900 animate-shake-wrong'
                         else cls = 'border-slate-200 bg-slate-50 text-slate-400'
                       }
                       return (
                         <button
                           key={idx}
-                          onClick={() => {
+                          onClick={(e) => {
+                            const alreadyPicked = selectedMap[q.id] === idx
                             setSelectedMap((m) => ({ ...m, [q.id]: idx }))
+                            if (!alreadyPicked) {
+                              if (idx === q.correctIndex) {
+                                triggerCorrectFx(e.clientX, e.clientY, 10)
+                              } else {
+                                triggerWrongFx()
+                              }
+                            }
                             if (!solvedIds.includes(q.id)) onToggleSolved(q.id)
                           }}
-                          className={`text-left px-3.5 py-2.5 rounded-xl border-2 text-xs sm:text-sm transition flex items-center gap-2 ${cls}`}
+                          className={`btn-spring text-left px-3.5 py-2.5 rounded-xl border-2 text-xs sm:text-sm transition flex items-center gap-2 ${cls}`}
                         >
                           <span className="shrink-0 w-6 h-6 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center">
                             {String.fromCharCode(65 + idx)}
@@ -541,7 +559,7 @@ export const HumanitiesSubjectView: React.FC<HumanitiesSubjectViewProps> = ({
           {filteredEssays.map((e, idx) => {
             const open = !!openEssays[e.id]
             return (
-              <div key={e.id} className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-5 space-y-3">
+              <div key={e.id} className="luojia-card bg-white rounded-3xl border border-slate-200/90 shadow-sm p-5 space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-1.5">

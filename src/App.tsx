@@ -8,7 +8,12 @@ import {
   Grid2x2,
   Home,
   Landmark,
+  Moon,
+  Search,
   Shield,
+  Sun,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react'
 import { ALL_PYTHON_PROBLEMS, PYTHON_CHAPTERS, PYTHON_SORTING_SUMMARY } from './data/python'
@@ -39,7 +44,19 @@ import { HumanitiesSubjectView } from './components/HumanitiesSubjectView'
 import { ReviewHome, type DailyStudyCard } from './components/ReviewHome'
 import { WhuLogo } from './components/WhuLogo'
 import { FloatingPomodoroBall } from './components/FloatingPomodoroBall'
+import { FeedbackOverlay } from './components/FeedbackOverlay'
+import { CommandPalette } from './components/CommandPalette'
 import { useGlobalPomodoro } from './utils/pomodoroStore'
+import {
+  applyThemeToDocument,
+  getRankForXp,
+  loadFxProfile,
+  PROFILE_EVENT_NAME,
+  toggleSoundEnabled,
+  toggleThemeMode,
+  triggerSakuraRainFx,
+  type GamificationProfile,
+} from './utils/fxEngine'
 import {
   loadScrollPosition,
   loadViewState,
@@ -200,8 +217,32 @@ export function App() {
   })
   const [store, setStore] = useState<AllStoredData>(() => loadStore())
   const pomodoro = useGlobalPomodoro()
+  const [fxProfile, setFxProfile] = useState<GamificationProfile>(() => loadFxProfile())
+  const [cmdOpen, setCmdOpen] = useState(false)
+  const [scrollProgress, setScrollProgress] = useState(0)
   const routeRef = useRef(route)
   routeRef.current = route
+
+  // 初始化主题并订阅全局 XP/音效/主题事件 + 绑定 Ctrl+K / ⌘K 快捷键
+  useEffect(() => {
+    applyThemeToDocument(loadFxProfile().theme)
+    const onProfile = (e: Event) => {
+      const detail = (e as CustomEvent<GamificationProfile>).detail
+      if (detail) setFxProfile(detail)
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setCmdOpen((v) => !v)
+      }
+    }
+    window.addEventListener(PROFILE_EVENT_NAME, onProfile)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener(PROFILE_EVENT_NAME, onProfile)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [])
 
   // 同步当前路由到本地记忆与各科最后停留位置
   useEffect(() => {
@@ -215,16 +256,23 @@ export function App() {
     }
   }, [route])
 
-  // 实时记录滚动位置（节流），返回该页或刷新时精准恢复
+  // 实时记录滚动位置（节流），返回该页或刷新时精准恢复，同时驱动顶部阅读进度条
   useEffect(() => {
     let timer: number | null = null
+    const updateScrollBar = () => {
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight
+      const pct = maxScroll > 0 ? Math.min(100, Math.max(0, (window.scrollY / maxScroll) * 100)) : 0
+      setScrollProgress(pct)
+    }
     const onScroll = () => {
+      updateScrollBar()
       if (timer !== null) return
       timer = window.setTimeout(() => {
         timer = null
         saveScrollPosition(routeKeyOf(routeRef.current), window.scrollY)
       }, 180)
     }
+    updateScrollBar()
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => {
       window.removeEventListener('scroll', onScroll)
@@ -590,10 +638,19 @@ export function App() {
                 ? '6 大核心专题 · 关键词挖空与论述采分点'
                 : '4 大国防军事模块 · 挖空背诵与真题自测'
 
+  const currentRank = getRankForXp(fxProfile.xp)
+
   return (
     <div className="min-h-screen bg-[#FAF8F4] bg-math-grid text-[#182230] flex flex-col overflow-x-hidden">
       {/* 顶部全局导航条 */}
       <header className="sticky top-0 z-30 bg-[#FAF8F4]/92 backdrop-blur-md border-b border-slate-200/80">
+        {/* 顶部超细动态阅读进度条 */}
+        <div className="h-[2.5px] w-full bg-transparent overflow-hidden">
+          <div
+            className="h-full bg-gradient-to-r from-amber-400 via-rose-500 to-indigo-500 transition-[width] duration-150 ease-out"
+            style={{ width: `${scrollProgress}%` }}
+          />
+        </div>
         <div className="max-w-6xl mx-auto px-3.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
           <button
             onClick={() => navigate({ page: 'home', chapterId: 1, tab: 'visual' })}
@@ -637,16 +694,59 @@ export function App() {
             })}
           </div>
 
-          {/* 手机端返回首页 */}
-          {route.page !== 'home' && (
+          {/* 右侧轻量快捷工具组（Ctrl+K 速查 / 音效 / 暗夜护眼 / 段位徽章） */}
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
-              onClick={() => navigate({ page: 'home', chapterId: 1, tab: 'visual' })}
-              className="md:hidden shrink-0 inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700"
+              type="button"
+              data-testid="cmd-palette-trigger"
+              onClick={() => setCmdOpen(true)}
+              title="快捷搜索全 6 科章节与操作 (Ctrl+K)"
+              className="btn-spring inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-600 hover:border-blue-300 text-xs font-semibold"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              首页
+              <Search className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline">速查</span>
+              <kbd className="hidden sm:inline font-mono text-[10px] px-1 py-0.2 rounded bg-slate-100 text-slate-500">⌘K</kbd>
             </button>
-          )}
+            <button
+              type="button"
+              data-testid="sound-toggle-btn"
+              onClick={() => toggleSoundEnabled()}
+              title={fxProfile.soundEnabled ? '点击静音交互音效' : '点击开启交互音效'}
+              aria-label="切换交互音效"
+              className="btn-spring p-1.5 rounded-xl bg-white border border-slate-200 text-slate-600 hover:border-blue-300"
+            >
+              {fxProfile.soundEnabled ? <Volume2 className="w-4 h-4 text-emerald-600" /> : <VolumeX className="w-4 h-4 text-slate-400" />}
+            </button>
+            <button
+              type="button"
+              data-testid="theme-toggle-btn"
+              onClick={() => toggleThemeMode()}
+              title={fxProfile.theme === 'dark' ? '切换为「珞珈宣纸」日间模式' : '切换为「东湖夜色」暗夜护眼模式'}
+              aria-label="切换暗夜护眼模式"
+              className="btn-spring p-1.5 rounded-xl bg-white border border-slate-200 text-slate-600 hover:border-blue-300"
+            >
+              {fxProfile.theme === 'dark' ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4 text-indigo-600" />}
+            </button>
+            <span
+              data-testid="header-xp-badge"
+              title={`当前段位：${currentRank.title} · 累计 ${fxProfile.xp} XP · 最高 ${fxProfile.maxCombo} 连击`}
+              className="hidden xl:inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-bold"
+            >
+              <span>{currentRank.icon}</span>
+              <span>{fxProfile.xp} XP</span>
+            </span>
+
+            {/* 手机端返回首页 */}
+            {route.page !== 'home' && (
+              <button
+                onClick={() => navigate({ page: 'home', chapterId: 1, tab: 'visual' })}
+                className="md:hidden shrink-0 inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                首页
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
@@ -679,6 +779,7 @@ export function App() {
 
       {/* 主体内容区 */}
       <main className="max-w-6xl w-full mx-auto px-3.5 sm:px-6 pt-4 sm:pt-6 pb-24 md:pb-10 flex-1">
+        <div key={route.page} className="animate-page-enter">
         {route.page === 'home' && (
           <ReviewHome
             stats={homeStats}
@@ -789,6 +890,7 @@ export function App() {
             onToggleBookmark={(id) => toggleListField('militaryBookmarked', id)}
           />
         )}
+        </div>
       </main>
 
       {/* 桌面端页脚 */}
@@ -832,6 +934,31 @@ export function App() {
       </nav>
       {/* 全站常驻可拖拽番茄钟悬浮球 */}
       <FloatingPomodoroBall pomodoro={pomodoro} />
+      {/* 全局樱花/烟花粒子画布 + XP 飘字 + Toast */}
+      <FeedbackOverlay />
+      {/* 全站 Ctrl+K 快捷命令面板 */}
+      <CommandPalette
+        open={cmdOpen}
+        theme={fxProfile.theme}
+        soundEnabled={fxProfile.soundEnabled}
+        pomoRunning={pomodoro.isRunning}
+        onClose={() => setCmdOpen(false)}
+        onJumpSubject={(page, chId, tab) => {
+          if (page === 'python' || page === 'calculus' || page === 'linalg') {
+            if (chId) {
+              navigate({ page, chapterId: chId, tab: tab || 'visual' })
+            } else {
+              openSubjectWithMemory(page, tab)
+            }
+          } else {
+            openSubjectWithMemory(page)
+          }
+        }}
+        onToggleTheme={() => toggleThemeMode()}
+        onToggleSound={() => toggleSoundEnabled()}
+        onTogglePomodoro={pomodoro.startOrPause}
+        onTriggerSakura={() => triggerSakuraRainFx()}
+      />
     </div>
   )
 }

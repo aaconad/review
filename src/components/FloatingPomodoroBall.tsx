@@ -202,7 +202,7 @@ export const FloatingPomodoroBall: React.FC<FloatingPomodoroBallProps> = ({ pomo
           <button
             type="button"
             onClick={() => pomodoro.startOrPause()}
-            className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold text-white shadow-sm transition ${
+            className={`btn-spring inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold text-white shadow-sm transition ${
               isBreak ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-[#1E3A8A] hover:bg-[#172554]'
             }`}
           >
@@ -279,7 +279,7 @@ export const FloatingPomodoroBall: React.FC<FloatingPomodoroBallProps> = ({ pomo
             <button
               type="button"
               onClick={pomodoro.startOrPause}
-              className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold text-white transition ${
+              className={`btn-spring flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold text-white transition ${
                 pomodoro.isRunning
                   ? 'bg-amber-500 hover:bg-amber-600'
                   : isBreak
@@ -294,7 +294,7 @@ export const FloatingPomodoroBall: React.FC<FloatingPomodoroBallProps> = ({ pomo
               type="button"
               onClick={pomodoro.reset}
               title="重置当前阶段"
-              className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50"
+              className="btn-spring p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50"
             >
               <RotateCcw className="w-4 h-4" />
             </button>
@@ -341,8 +341,8 @@ export const FloatingPomodoroBall: React.FC<FloatingPomodoroBallProps> = ({ pomo
             ? 'animate-bounce ring-2 ring-emerald-400 shadow-emerald-500/30'
             : pomodoro.isRunning
               ? isBreak
-                ? 'shadow-emerald-500/25 ring-emerald-300/80'
-                : 'shadow-rose-500/25 ring-rose-300/80'
+                ? 'pomo-halo-break shadow-emerald-500/25 ring-emerald-300/80'
+                : 'pomo-halo-focus shadow-rose-500/25 ring-rose-300/80'
               : 'shadow-slate-900/15'
         }`}
       >
