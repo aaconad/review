@@ -35,12 +35,14 @@ import {
 import { MathFormula, MathText } from './MathText'
 import type { MathTabId } from './MathSubjectShell'
 import type { GlobalPomodoroAPI } from '../utils/pomodoroStore'
+import type { ProgressXpSummary } from '../utils/progressXp'
 import {
   getRankForXp,
   loadFxProfile,
   PROFILE_EVENT_NAME,
   triggerFlipFx,
   triggerMasterFx,
+  triggerUnmarkFx,
   type GamificationProfile,
 } from '../utils/fxEngine'
 
@@ -77,6 +79,8 @@ export interface HomeDashboardStats {
 
 interface ReviewHomeProps {
   stats: HomeDashboardStats
+  boundXp: number
+  subjectXp: ProgressXpSummary['bySubject']
   dailyCards: DailyStudyCard[]
   pomodoro: GlobalPomodoroAPI
   onToggleDailyCardMastered: (card: DailyStudyCard) => void
@@ -139,6 +143,8 @@ const ACCENT_STYLES: Record<
 
 export const ReviewHome: React.FC<ReviewHomeProps> = ({
   stats,
+  boundXp,
+  subjectXp,
   dailyCards,
   pomodoro,
   onToggleDailyCardMastered,
@@ -177,9 +183,10 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
     return () => window.removeEventListener(PROFILE_EVENT_NAME, onProfile)
   }, [])
 
-  const rank = getRankForXp(fxProfile.xp)
+  const rank = getRankForXp(boundXp)
   const rankSpan = Math.max(1, rank.nextXp - rank.minXp)
-  const rankPct = Math.min(100, Math.round(((fxProfile.xp - rank.minXp) / rankSpan) * 100))
+  const rankPct = Math.min(100, Math.round(((boundXp - rank.minXp) / rankSpan) * 100))
+  const isMaxRank = rank.level >= 6 && boundXp >= rank.nextXp
 
   useEffect(() => {
     try {
@@ -321,9 +328,10 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
               </button>
             </div>
 
-            {/* 珞珈学神 XP 段位成长条 */}
+            {/* 珞珈学神 XP 段位成长条（与 6 科真实已掌握/已完成进度严格绑定） */}
             <div
               data-testid="home-xp-bar"
+              title={`Python ${subjectXp.python.xp} · 高数 ${subjectXp.calculus.xp} · 线代 ${subjectXp.linalg.xp} · 英语 ${subjectXp.english.xp} · 习概 ${subjectXp.xigai.xp} · 军理 ${subjectXp.military.xp} XP`}
               className="mt-2 max-w-xl rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md px-3.5 py-2.5 space-y-1.5"
             >
               <div className="flex items-center justify-between gap-2 text-xs">
@@ -338,13 +346,13 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
                   )}
                 </div>
                 <span className="font-mono text-[11px] text-blue-100">
-                  {fxProfile.xp} / {rank.nextXp} XP
+                  {isMaxRank ? `${boundXp} XP · 已登顶` : `${boundXp} / ${rank.nextXp} XP`}
                 </span>
               </div>
               <div className="h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-amber-300 via-pink-300 to-emerald-300 transition-all duration-500"
-                  style={{ width: `${Math.max(4, rankPct)}%` }}
+                  style={{ width: `${boundXp === 0 ? 0 : Math.max(4, rankPct)}%` }}
                 />
               </div>
             </div>
@@ -823,7 +831,7 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
                 <button
                   onClick={(e) => {
                     if (!task.done) {
-                      triggerMasterFx('任务达成 +15 XP', 15, e.clientX, e.clientY)
+                      triggerMasterFx('计划达成 ✓', e.clientX, e.clientY)
                     }
                     setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, done: !t.done } : t)))
                   }}
@@ -1059,8 +1067,11 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <button
                     onClick={(e) => {
+                      const xpDelta = dailyCard.id.startsWith('en-vocab:') ? 8 : 10
                       if (!dailyCard.mastered) {
-                        triggerMasterFx('已同步掌握 +12 XP', 12, e.clientX, e.clientY)
+                        triggerMasterFx(`已同步掌握 +${xpDelta} XP`, e.clientX, e.clientY)
+                      } else {
+                        triggerUnmarkFx(`取消掌握 -${xpDelta} XP`, e.clientX, e.clientY)
                       }
                       onToggleDailyCardMastered(dailyCard)
                     }}

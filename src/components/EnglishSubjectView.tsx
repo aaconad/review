@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   BookA,
   Bookmark,
@@ -41,7 +42,7 @@ import {
 import { DragScrollRow } from './DragScrollRow'
 import { ListeningExamPlayer } from './ListeningExamPlayer'
 import { loadViewState, saveViewState } from '../utils/viewMemory'
-import { triggerCorrectFx, triggerWrongFx } from '../utils/fxEngine'
+import { triggerCorrectFx, triggerMasterFx, triggerUnmarkFx, triggerWrongFx } from '../utils/fxEngine'
 
 export type EnglishViewTab = 'practice' | 'sentences' | 'grammar' | 'vocabBook' | 'dictionary'
 
@@ -224,6 +225,16 @@ export const EnglishSubjectView: React.FC<EnglishSubjectViewProps> = ({
       cancelled = true
     }
   }, [lookupWord, lookupEntry])
+
+  // Esc 关闭查词弹窗
+  useEffect(() => {
+    if (!lookupWord) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLookupWord(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [lookupWord])
 
   // 快捷查词智能排序：完全匹配 > 词形还原命中 > 前缀匹配（四六级优先）> 包含/中文释义匹配
   const quickResults = useMemo(() => {
@@ -729,8 +740,15 @@ export const EnglishSubjectView: React.FC<EnglishSubjectViewProps> = ({
                         {bookmarked ? '已收藏' : '收藏'}
                       </button>
                       <button
-                        onClick={() => onToggleSolved(q.id)}
-                        className={`text-xs px-2.5 py-1 rounded-xl border inline-flex items-center gap-1 font-semibold ${
+                        onClick={(e) => {
+                          if (!solved) {
+                            triggerMasterFx('刷题打卡 +12 XP', e.clientX, e.clientY)
+                          } else {
+                            triggerUnmarkFx('取消打卡 -12 XP', e.clientX, e.clientY)
+                          }
+                          onToggleSolved(q.id)
+                        }}
+                        className={`btn-spring text-xs px-2.5 py-1 rounded-xl border inline-flex items-center gap-1 font-semibold ${
                           solved ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'
                         }`}
                       >
@@ -788,7 +806,7 @@ export const EnglishSubjectView: React.FC<EnglishSubjectViewProps> = ({
                               setSelectedMap((m) => ({ ...m, [q.id]: idx }))
                               if (!alreadyPicked) {
                                 if (idx === q.correctIndex) {
-                                  triggerCorrectFx(e.clientX, e.clientY, 10)
+                                  triggerCorrectFx(e.clientX, e.clientY, !solved ? 12 : 0)
                                 } else {
                                   triggerWrongFx()
                                 }
@@ -1139,7 +1157,14 @@ export const EnglishSubjectView: React.FC<EnglishSubjectViewProps> = ({
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                       <button
-                        onClick={() => onToggleVocabMastered(item.word)}
+                        onClick={(e) => {
+                          if (!item.mastered) {
+                            triggerMasterFx('词汇已掌握 +8 XP', e.clientX, e.clientY)
+                          } else {
+                            triggerUnmarkFx('取消掌握 -8 XP', e.clientX, e.clientY)
+                          }
+                          onToggleVocabMastered(item.word)
+                        }}
                         title="标记掌握"
                         className={`p-1.5 rounded-lg border ${
                           item.mastered ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-500 border-slate-200'
@@ -1277,16 +1302,18 @@ export const EnglishSubjectView: React.FC<EnglishSubjectViewProps> = ({
         </div>
       )}
 
-      {/* ==================== 全局点击查词弹窗 ==================== */}
-      {lookupWord && (
-        <div
-          onClick={() => setLookupWord(null)}
-          className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-3"
-        >
+      {/* ==================== 全局点击查词弹窗（Portal 挂载到 body，严格居中于当前屏幕视口） ==================== */}
+      {lookupWord &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md p-5 space-y-3.5"
+            onClick={() => setLookupWord(null)}
+            className="fixed inset-0 z-[90] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
           >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md max-h-[85vh] overflow-y-auto p-5 space-y-3.5"
+            >
             <div className="flex items-start justify-between gap-2">
               <div>
                 <div className="flex items-center gap-2">
@@ -1377,8 +1404,9 @@ export const EnglishSubjectView: React.FC<EnglishSubjectViewProps> = ({
               </div>
             )}
           </div>
-        </div>
-      )}
+        </div>,
+        document.body,
+        )}
     </div>
   )
 }

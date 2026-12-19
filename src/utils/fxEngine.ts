@@ -168,32 +168,18 @@ function playToneSequence(freqs: number[], stepSec = 0.075, type: OscillatorType
   }
 }
 
-function awardXp(delta: number, isCorrectStreak: boolean, x?: number, y?: number, customLabel?: string) {
+/** 仅记录视觉/连击/主题偏好；XP 由各科真实进度实时计算并同步 */
+export function syncBoundXp(boundXp: number, celebrateRankUp = false): GamificationProfile {
   const prev = loadFxProfile()
+  const safeXp = Math.max(0, Math.floor(boundXp))
+  if (prev.xp === safeXp) return prev
+
   const prevRank = getRankForXp(prev.xp)
-  const nextCombo = isCorrectStreak ? prev.combo + 1 : prev.combo
-  const bonus = isCorrectStreak && nextCombo >= 3 ? Math.min(10, nextCombo * 2) : 0
-  const totalGain = delta + bonus
-  const nextXp = prev.xp + totalGain
-  const nextProfile: GamificationProfile = {
-    ...prev,
-    xp: nextXp,
-    combo: nextCombo,
-    maxCombo: Math.max(prev.maxCombo, nextCombo),
-  }
+  const nextRank = getRankForXp(safeXp)
+  const nextProfile: GamificationProfile = { ...prev, xp: safeXp }
   saveFxProfile(nextProfile)
 
-  const nextRank = getRankForXp(nextXp)
-  const comboTag = isCorrectStreak && nextCombo >= 2 ? ` · 🔥 ${nextCombo}连击` : ''
-  emitFx({
-    kind: 'burst',
-    x,
-    y,
-    label: customLabel || `+${totalGain} XP${comboTag}`,
-    tone: nextCombo >= 3 ? 'amber' : 'emerald',
-  })
-
-  if (nextRank.level > prevRank.level) {
+  if (celebrateRankUp && nextRank.level > prevRank.level) {
     playToneSequence([523.25, 659.25, 783.99, 1046.5], 0.09, 'triangle', 0.12)
     emitFx({
       kind: 'celebrate',
@@ -201,15 +187,37 @@ function awardXp(delta: number, isCorrectStreak: boolean, x?: number, y?: number
       tone: 'amber',
     })
   }
+  return nextProfile
 }
 
-/** 答对题目：递增清脆音效 + 樱花粒子 + XP 与连击 */
-export function triggerCorrectFx(x?: number, y?: number, baseXp = 10): void {
+function recordCorrectCombo(x?: number, y?: number, xpGain = 0, customLabel?: string) {
+  const prev = loadFxProfile()
+  const nextCombo = prev.combo + 1
+  const nextProfile: GamificationProfile = {
+    ...prev,
+    combo: nextCombo,
+    maxCombo: Math.max(prev.maxCombo, nextCombo),
+  }
+  saveFxProfile(nextProfile)
+
+  const comboTag = nextCombo >= 2 ? ` · 🔥 ${nextCombo}连击` : ''
+  const baseText = xpGain > 0 ? `+${xpGain} XP` : customLabel || '答对了 ✓'
+  emitFx({
+    kind: 'burst',
+    x,
+    y,
+    label: `${baseText}${comboTag}`,
+    tone: nextCombo >= 3 ? 'amber' : 'emerald',
+  })
+}
+
+/** 答对题目：递增清脆音效 + 樱花粒子 + 连击记录（仅在首次计入进度时展示 +XP） */
+export function triggerCorrectFx(x?: number, y?: number, xpGain = 0, customLabel?: string): void {
   const cur = loadFxProfile()
   const semitoneShift = Math.min(cur.combo, 6)
   const ratio = Math.pow(2, semitoneShift / 12)
   playToneSequence([523.25 * ratio, 659.25 * ratio], 0.065, 'triangle', 0.085)
-  awardXp(baseXp, true, x, y)
+  recordCorrectCombo(x, y, xpGain, customLabel)
 }
 
 /** 答错题目：柔和低沉双音 + 重置连击 */
@@ -221,10 +229,28 @@ export function triggerWrongFx(): void {
   playToneSequence([280, 220], 0.09, 'sine', 0.065)
 }
 
-/** 掌握闪卡 / 完成计划任务 */
-export function triggerMasterFx(label = '已掌握 +12 XP', xp = 12, x?: number, y?: number): void {
+/** 掌握闪卡 / 刷题打卡 / 完成目标视觉音效（XP 由真实进度状态自动同步） */
+export function triggerMasterFx(label = '已掌握', x?: number, y?: number): void {
   playToneSequence([587.33, 880], 0.07, 'sine', 0.075)
-  awardXp(xp, false, x, y, label)
+  emitFx({
+    kind: 'burst',
+    x,
+    y,
+    label,
+    tone: 'emerald',
+  })
+}
+
+/** 取消打卡 / 取消掌握反馈（XP 同步扣减） */
+export function triggerUnmarkFx(label = '已取消', x?: number, y?: number): void {
+  playToneSequence([420, 330], 0.06, 'sine', 0.05)
+  emitFx({
+    kind: 'burst',
+    x,
+    y,
+    label,
+    tone: 'rose',
+  })
 }
 
 /** 翻卡 / 挖空点击轻柔音效 */

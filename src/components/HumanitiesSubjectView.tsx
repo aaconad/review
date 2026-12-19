@@ -478,7 +478,8 @@ export const HumanitiesSubjectView: React.FC<HumanitiesSubjectViewProps> = ({
                             setSelectedMap((m) => ({ ...m, [q.id]: idx }))
                             if (!alreadyPicked) {
                               if (idx === q.correctIndex) {
-                                triggerCorrectFx(e.clientX, e.clientY, 10)
+                                const willCount = !solvedIds.includes(q.id)
+                                triggerCorrectFx(e.clientX, e.clientY, willCount ? 12 : 0)
                               } else {
                                 triggerWrongFx()
                               }

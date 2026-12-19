@@ -52,11 +52,13 @@ import {
   getRankForXp,
   loadFxProfile,
   PROFILE_EVENT_NAME,
+  syncBoundXp,
   toggleSoundEnabled,
   toggleThemeMode,
   triggerSakuraRainFx,
   type GamificationProfile,
 } from './utils/fxEngine'
+import { computeProgressXp } from './utils/progressXp'
 import {
   loadScrollPosition,
   loadViewState,
@@ -222,6 +224,14 @@ export function App() {
   const [scrollProgress, setScrollProgress] = useState(0)
   const routeRef = useRef(route)
   routeRef.current = route
+  const xpMountedRef = useRef(false)
+  const progressXp = useMemo(() => computeProgressXp(store), [store])
+
+  // 将全局 XP 严格同步为各科真实已掌握与已完成进度
+  useEffect(() => {
+    syncBoundXp(progressXp.totalXp, xpMountedRef.current)
+    xpMountedRef.current = true
+  }, [progressXp.totalXp])
 
   // 初始化主题并订阅全局 XP/音效/主题事件 + 绑定 Ctrl+K / ⌘K 快捷键
   useEffect(() => {
@@ -638,7 +648,7 @@ export function App() {
                 ? '6 大核心专题 · 关键词挖空与论述采分点'
                 : '4 大国防军事模块 · 挖空背诵与真题自测'
 
-  const currentRank = getRankForXp(fxProfile.xp)
+  const currentRank = getRankForXp(progressXp.totalXp)
 
   return (
     <div className="min-h-screen bg-[#FAF8F4] bg-math-grid text-[#182230] flex flex-col overflow-x-hidden">
@@ -729,11 +739,11 @@ export function App() {
             </button>
             <span
               data-testid="header-xp-badge"
-              title={`当前段位：${currentRank.title} · 累计 ${fxProfile.xp} XP · 最高 ${fxProfile.maxCombo} 连击`}
+              title={`当前段位：${currentRank.title} · 真实进度 ${progressXp.totalXp} XP · 最高 ${fxProfile.maxCombo} 连击`}
               className="hidden xl:inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-bold"
             >
               <span>{currentRank.icon}</span>
-              <span>{fxProfile.xp} XP</span>
+              <span>{progressXp.totalXp} XP</span>
             </span>
 
             {/* 手机端返回首页 */}
@@ -783,6 +793,8 @@ export function App() {
         {route.page === 'home' && (
           <ReviewHome
             stats={homeStats}
+            boundXp={progressXp.totalXp}
+            subjectXp={progressXp.bySubject}
             dailyCards={dailyCardsPool}
             pomodoro={pomodoro}
             onToggleDailyCardMastered={handleToggleDailyCardMastered}

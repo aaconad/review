@@ -47,6 +47,7 @@ import {
   triggerCorrectFx,
   triggerFlipFx,
   triggerMasterFx,
+  triggerUnmarkFx,
   triggerWrongFx,
 } from '../utils/fxEngine'
 
@@ -186,7 +187,9 @@ const MathProblemCard: React.FC<{
           <button
             onClick={(e) => {
               if (!solved) {
-                triggerMasterFx('刷题打卡 +12 XP', 12, e.clientX, e.clientY)
+                triggerMasterFx('刷题打卡 +12 XP', e.clientX, e.clientY)
+              } else {
+                triggerUnmarkFx('取消打卡 -12 XP', e.clientX, e.clientY)
               }
               onToggleSolved()
             }}
@@ -636,7 +639,9 @@ export const MathSubjectShell: React.FC<MathSubjectShellProps> = ({
                     <button
                       onClick={(e) => {
                         if (!mastered) {
-                          triggerMasterFx('掌握考点 +10 XP', 10, e.clientX, e.clientY)
+                          triggerMasterFx('掌握考点 +10 XP', e.clientX, e.clientY)
+                        } else {
+                          triggerUnmarkFx('取消掌握 -10 XP', e.clientX, e.clientY)
                         }
                         onToggleProgress('masteredKnowledge', item.id)
                       }}
@@ -986,7 +991,9 @@ export const MathSubjectShell: React.FC<MathSubjectShellProps> = ({
                 <button
                   onClick={(e) => {
                     if (!progress.knownFlashcards.includes(curFlashcard.id)) {
-                      triggerMasterFx('闪卡牢记 +10 XP', 10, e.clientX, e.clientY)
+                      triggerMasterFx('闪卡牢记 +10 XP', e.clientX, e.clientY)
+                    } else {
+                      triggerUnmarkFx('取消牢记 -10 XP', e.clientX, e.clientY)
                     }
                     onToggleProgress('knownFlashcards', curFlashcard.id)
                   }}
@@ -1100,7 +1107,7 @@ export const MathSubjectShell: React.FC<MathSubjectShellProps> = ({
                                 const isRight = idx === q.correctIndex
                                 setQAnswers((prev) => [...prev, isRight])
                                 if (isRight) {
-                                  triggerCorrectFx(e.clientX, e.clientY, 15)
+                                  triggerCorrectFx(e.clientX, e.clientY, 0, '答对了 ✓')
                                 } else {
                                   triggerWrongFx()
                                 }
@@ -1142,10 +1149,16 @@ export const MathSubjectShell: React.FC<MathSubjectShellProps> = ({
                                   setSelectedOpt(null)
                                 } else {
                                   const score = qAnswers.filter(Boolean).length
-                                  if (score > (progress.questScores[activeQuest.id] ?? 0)) {
+                                  const prevBest = progress.questScores[activeQuest.id] ?? 0
+                                  if (score > prevBest) {
                                     onSaveQuestScore(activeQuest.id, score)
-                                  }
-                                  if (score === activeQuest.questions.length) {
+                                    const gained = (score - prevBest) * 15
+                                    if (score === activeQuest.questions.length) {
+                                      triggerCelebrateFx(`🏆 满分通关！闯关突破 +${gained} XP`)
+                                    } else {
+                                      triggerMasterFx(`刷新纪录 +${gained} XP`)
+                                    }
+                                  } else if (score === activeQuest.questions.length) {
                                     triggerCelebrateFx(`🏆 太棒了！${activeQuest.title} 满分通关`)
                                   }
                                   setQFinished(true)
