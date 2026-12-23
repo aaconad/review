@@ -21,8 +21,8 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
-  Shield,
   Sparkles,
+  Star,
   Swords,
   Trash2,
 } from 'lucide-react'
@@ -734,7 +734,7 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
                       onClick={onOpenMilitary}
                       className="inline-flex items-center justify-center gap-1 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold hover:bg-emerald-800"
                     >
-                      <Shield className="w-3.5 h-3.5" /> 4大模块
+                      <Star className="w-3.5 h-3.5" /> 优先资料
                     </button>
                     <button
                       onClick={onOpenMilitary}

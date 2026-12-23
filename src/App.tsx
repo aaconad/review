@@ -631,7 +631,7 @@ export function App() {
               ? '大学英语 · 词汇语法刷题馆'
               : route.page === 'xigai'
                 ? '习概 · 专题挖空与论述速记'
-                : '军事理论 · 核心考点速记'
+                : '军事理论 · 优先资料与真题速记'
 
   const headerSub =
     route.page === 'home'
@@ -646,7 +646,7 @@ export function App() {
               ? '大一上慢班期末 & 历年四级全题型'
               : route.page === 'xigai'
                 ? '6 大核心专题 · 关键词挖空与论述采分点'
-                : '4 大国防军事模块 · 挖空背诵与真题自测'
+                : '优先资料 2 份 · OpenWHU 真题 · 挖空背诵与自测'
 
   const currentRank = getRankForXp(progressXp.totalXp)
 

@@ -13,10 +13,13 @@ import {
   HelpCircle,
   ScrollText,
   Sparkles,
+  Star,
   XCircle,
 } from 'lucide-react'
 import { loadViewState, saveViewState } from '../utils/viewMemory'
 import { triggerCorrectFx, triggerFlipFx, triggerWrongFx } from '../utils/fxEngine'
+import { MilitaryReferencesView } from './MilitaryReferencesView'
+import type { MilitaryReferenceDoc } from '../data/humanities/militaryReferences'
 
 export interface HumanitiesTopic {
   id: string
@@ -78,6 +81,8 @@ export interface HumanitiesSubjectData {
   flashcards: HumanitiesFlashcard[]
   quizzes: HumanitiesQuiz[]
   essays: HumanitiesEssay[]
+  /** 优先参考资料的全文文档（军理） */
+  references?: MilitaryReferenceDoc[]
 }
 
 interface HumanitiesSubjectViewProps {
@@ -88,7 +93,7 @@ interface HumanitiesSubjectViewProps {
   onToggleBookmark: (id: string) => void
 }
 
-type HumTab = 'topics' | 'flashcards' | 'quiz' | 'essays'
+type HumTab = 'refs' | 'topics' | 'flashcards' | 'quiz' | 'essays'
 
 const ClozeLine: React.FC<{ text: string; masked: boolean }> = ({ text, masked }) => {
   const [revealed, setRevealed] = useState<Record<number, boolean>>({})
@@ -133,19 +138,20 @@ export const HumanitiesSubjectView: React.FC<HumanitiesSubjectViewProps> = ({
   onToggleBookmark,
 }) => {
   const memKey = `hum-view:${data.key}`
-  const initMem = useMemo(
-    () =>
-      loadViewState(memKey, {
-        tab: 'topics' as HumTab,
-        maskCloze: false,
-        fcIdx: 0,
-        selectedMap: {} as Record<string, number>,
-        onlyBookmarked: false,
-        openEssays: {} as Record<string, boolean>,
-        essayTypeFilter: '全部' as '全部' | HumanitiesEssayType,
-      }),
-    [memKey],
+  const hasReferences = !!data.references && data.references.length > 0
+  const defaultView = useMemo(
+    () => ({
+      tab: (hasReferences ? 'refs' : 'topics') as HumTab,
+      maskCloze: false,
+      fcIdx: 0,
+      selectedMap: {} as Record<string, number>,
+      onlyBookmarked: false,
+      openEssays: {} as Record<string, boolean>,
+      essayTypeFilter: '全部' as '全部' | HumanitiesEssayType,
+    }),
+    [hasReferences],
   )
+  const initMem = useMemo(() => loadViewState(memKey, defaultView), [memKey, defaultView])
 
   const [tab, setTab] = useState<HumTab>(initMem.tab)
   const [maskCloze, setMaskCloze] = useState(initMem.maskCloze)
@@ -158,15 +164,7 @@ export const HumanitiesSubjectView: React.FC<HumanitiesSubjectViewProps> = ({
 
   // 切换习概/军理时加载各自记忆
   useEffect(() => {
-    const saved = loadViewState(memKey, {
-      tab: 'topics' as HumTab,
-      maskCloze: false,
-      fcIdx: 0,
-      selectedMap: {} as Record<string, number>,
-      onlyBookmarked: false,
-      openEssays: {} as Record<string, boolean>,
-      essayTypeFilter: '全部' as '全部' | HumanitiesEssayType,
-    })
+    const saved = loadViewState(memKey, defaultView)
     setTab(saved.tab)
     setMaskCloze(saved.maskCloze)
     setFcIdx(saved.fcIdx)
@@ -175,7 +173,7 @@ export const HumanitiesSubjectView: React.FC<HumanitiesSubjectViewProps> = ({
     setOnlyBookmarked(saved.onlyBookmarked)
     setOpenEssays(saved.openEssays)
     setEssayTypeFilter(saved.essayTypeFilter)
-  }, [memKey])
+  }, [memKey, defaultView])
 
   useEffect(() => {
     saveViewState(memKey, {
@@ -219,6 +217,38 @@ export const HumanitiesSubjectView: React.FC<HumanitiesSubjectViewProps> = ({
   )
 
   const curCard = data.flashcards[Math.min(fcIdx, Math.max(0, data.flashcards.length - 1))]
+
+  const tabs: { id: HumTab; label: string; icon: React.ReactNode }[] = [
+    ...(hasReferences
+      ? [
+          {
+            id: 'refs' as const,
+            label: `优先参考资料 (${data.references!.length})`,
+            icon: <Star className="w-4 h-4" />,
+          },
+        ]
+      : []),
+    {
+      id: 'topics',
+      label: `专题脉络 & 挖空速记 (${data.topics.length})`,
+      icon: <BookOpen className="w-4 h-4" />,
+    },
+    {
+      id: 'essays',
+      label: `简答/材料/论述真题库 (${data.essays.length}题)`,
+      icon: <HelpCircle className="w-4 h-4" />,
+    },
+    {
+      id: 'flashcards',
+      label: `高频速记闪卡 (${data.flashcards.length})`,
+      icon: <Sparkles className="w-4 h-4" />,
+    },
+    {
+      id: 'quiz',
+      label: `概念自测 (${data.quizzes.length}题)`,
+      icon: <FileText className="w-4 h-4" />,
+    },
+  ]
 
   return (
     <div className="space-y-5">
@@ -284,16 +314,33 @@ export const HumanitiesSubjectView: React.FC<HumanitiesSubjectViewProps> = ({
             )}
           </div>
         )}
+
+        {hasReferences && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300/40 bg-amber-400/15 px-3.5 py-2.5 text-xs">
+            <div className="flex items-start gap-1.5 text-amber-100">
+              <Star className="mt-0.5 h-3.5 w-3.5 shrink-0 fill-amber-300 text-amber-300" />
+              <span>
+                <strong className="font-bold">优先参考资料</strong>
+                <span className="text-white/80">
+                  {' '}
+                  · {data.references!.map((doc) => doc.shortTitle).join(' / ')}（原文完整收录）
+                </span>
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTab('refs')}
+              className="rounded-lg bg-white/15 px-2.5 py-1 font-bold text-white transition hover:bg-white/25"
+            >
+              查看原文
+            </button>
+          </div>
+        )}
       </section>
 
-      {/* 四大功能切换栏 */}
+      {/* 功能切换栏 */}
       <nav className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-0.5">
-        {([
-          { id: 'topics', label: `专题脉络 & 挖空速记 (${data.topics.length})`, icon: <BookOpen className="w-4 h-4" /> },
-          { id: 'essays', label: `简答/材料/论述真题库 (${data.essays.length}题)`, icon: <HelpCircle className="w-4 h-4" /> },
-          { id: 'flashcards', label: `高频速记闪卡 (${data.flashcards.length})`, icon: <Sparkles className="w-4 h-4" /> },
-          { id: 'quiz', label: `概念自测 (${data.quizzes.length}题)`, icon: <FileText className="w-4 h-4" /> },
-        ] as const).map((item) => (
+        {tabs.map((item) => (
           <button
             key={item.id}
             onClick={() => setTab(item.id)}
@@ -306,6 +353,11 @@ export const HumanitiesSubjectView: React.FC<HumanitiesSubjectViewProps> = ({
           </button>
         ))}
       </nav>
+
+      {/* 0. 优先参考资料全文 */}
+      {tab === 'refs' && hasReferences && (
+        <MilitaryReferencesView docs={data.references!} isRed={isRed} />
+      )}
 
       {/* 1. 专题脉络 & 关键词挖空 */}
       {tab === 'topics' && (

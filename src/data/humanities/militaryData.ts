@@ -1,12 +1,14 @@
 import type { HumanitiesSubjectData } from '../../components/HumanitiesSubjectView'
+import { MILITARY_REFERENCE_DOCS } from './militaryReferences'
 
 export const MILITARY_DATA: HumanitiesSubjectData = {
   key: 'military',
-  title: '军事理论与训练（OpenWHU 真题精编版）',
-  subtitle: '全面取材自 OpenWHU 武汉大学《公共必修/军事理论与训练》开源题库：5 大模块挖空速记 + 16 张闪卡 + 24 道高频选择 + 18 道真题简答/材料/论述框架',
+  title: '军事理论与训练（OpenWHU 真题 + 优先资料版）',
+  subtitle: '优先收录 2026 年下半年军事理论复习思考题（含 6 组材料题参考答案）与武大在校生参军入伍政策全文；配套 OpenWHU 5 大专题挖空、16 张闪卡、24 道自测与 18 道简答/材料/论述框架。',
   examLabel: '2027.01.11 08:30 开考 · 武大军事理论冲刺',
   accent: 'emerald',
-  sourceNote: '题库来源：GitHub openwhu/OpenWHU · 公共必修/军事理论与训练（含2022总复习题、中国国防、周边安全、军事思想、军事高技术）',
+  sourceNote: '题库来源：GitHub openwhu/OpenWHU · 公共必修/军事理论与训练；优先参考资料：《武汉大学在校生参军入伍成长空间》《2026年下半年军事理论复习思考题2》（原文完整收录，可下载 Word 原件）',
+  references: MILITARY_REFERENCE_DOCS,
   topics: [
     {
       id: 'mil-t1',
