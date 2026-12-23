@@ -182,7 +182,7 @@ function loadStore(): AllStoredData {
     const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('whu-review-hub-v2')
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<AllStoredData>
-      return {
+      const store: AllStoredData = {
         python: { ...EMPTY_MATH_PROGRESS, ...(parsed.python || {}) },
         calculus: { ...EMPTY_MATH_PROGRESS, ...(parsed.calculus || {}) },
         linalg: { ...EMPTY_MATH_PROGRESS, ...(parsed.linalg || {}) },
@@ -197,11 +197,30 @@ function loadStore(): AllStoredData {
         englishKnownCards: parsed.englishKnownCards || [],
         vocabBook: parsed.vocabBook || DEFAULT_STORE.vocabBook,
       }
+      return (
+        // 习概选择题库全量升级后，清理旧题库 ID，避免进度与总题数失真
+        pruneStaleHumanitiesIds(store)
+      )
     }
   } catch {
     // ignore
   }
   return DEFAULT_STORE
+}
+
+/**
+ * 清理旧版习概题库（20 道）遗留的答题 / 收藏 / 卡片记忆 ID。
+ * 只保留当前题库中真实存在的 ID，防止“已答数 > 总题数”。
+ */
+function pruneStaleHumanitiesIds(store: AllStoredData): AllStoredData {
+  const quizIds = new Set(XIGAI_DATA.quizzes.map((q) => q.id))
+  const cardIds = new Set(XIGAI_DATA.flashcards.map((f) => f.id))
+  return {
+    ...store,
+    xigaiSolved: store.xigaiSolved.filter((id) => quizIds.has(id)),
+    xigaiBookmarked: store.xigaiBookmarked.filter((id) => quizIds.has(id)),
+    xigaiKnownCards: store.xigaiKnownCards.filter((id) => cardIds.has(id)),
+  }
 }
 
 function routeKeyOf(r: RouteState): string {
@@ -630,7 +649,7 @@ export function App() {
             : route.page === 'english'
               ? '大学英语 · 词汇语法刷题馆'
               : route.page === 'xigai'
-                ? '习概 · 专题挖空与论述速记'
+                ? '习概 · 247 选择题库与主观题速记'
                 : '军事理论 · 优先资料与真题速记'
 
   const headerSub =
@@ -645,7 +664,7 @@ export function App() {
             : route.page === 'english'
               ? '大一上慢班期末 & 历年四级全题型'
               : route.page === 'xigai'
-                ? '6 大核心专题 · 关键词挖空与论述采分点'
+                ? '247 选择全量题库 · 10 大专题挖空 · 20 道主观题'
                 : '优先资料 2 份 · OpenWHU 真题 · 挖空背诵与自测'
 
   const currentRank = getRankForXp(progressXp.totalXp)

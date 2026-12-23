@@ -486,7 +486,7 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
             期末复习学科入口（仅含本学期必考 6 科）
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            全 6 门期末必考科目均已上线：4 大理工/语言主科配 18 个交互可视化实验室与 860+ 题库，习概与军理配关键词挖空背诵与论述采分框架
+            全 6 门期末必考科目均已上线：4 大理工/语言主科配 18 个交互可视化实验室，习概配 247 道选择题全量题库与主观题框架，军理配优先参考资料与真题速记
           </p>
         </div>
 
@@ -705,7 +705,7 @@ export const ReviewHome: React.FC<ReviewHomeProps> = ({
                       onClick={onOpenXigai}
                       className="inline-flex items-center justify-center gap-1 py-2 rounded-xl bg-red-700 text-white text-xs font-bold hover:bg-red-800"
                     >
-                      <Landmark className="w-3.5 h-3.5" /> 6大专题
+                      <Landmark className="w-3.5 h-3.5" /> 247 选择题
                     </button>
                     <button
                       onClick={onOpenXigai}
