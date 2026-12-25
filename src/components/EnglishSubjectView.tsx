@@ -360,7 +360,7 @@ export const EnglishSubjectView: React.FC<EnglishSubjectViewProps> = ({
 
   useEffect(() => {
     setPage(1)
-    if (chapterId !== 'listening_writing') setOnlyAudio(false)
+    if (chapterId !== 'listening_writing' && chapterId !== 'listening_cet4') setOnlyAudio(false)
   }, [chapterId, tier, onlyBookmarked, onlyAudio])
 
   const filteredQuestions = useMemo(() => {
@@ -370,6 +370,11 @@ export const EnglishSubjectView: React.FC<EnglishSubjectViewProps> = ({
       .filter((q) => (onlyBookmarked ? bookmarkedIds.includes(q.id) : true))
       .filter((q) => (onlyAudio ? Boolean(LISTENING_SCRIPTS[q.id]) : true))
   }, [questions, chapterId, tier, onlyBookmarked, onlyAudio, bookmarkedIds])
+
+  const chapterAudioCount = useMemo(
+    () => questions.filter((q) => q.chapterId === chapterId && LISTENING_SCRIPTS[q.id]).length,
+    [questions, chapterId],
+  )
 
   const totalPages = Math.max(1, Math.ceil(filteredQuestions.length / PAGE_SIZE))
   const safePage = Math.min(page, totalPages)
@@ -433,11 +438,11 @@ export const EnglishSubjectView: React.FC<EnglishSubjectViewProps> = ({
             <div className="inline-flex flex-wrap items-center gap-1.5 text-xs font-semibold bg-white/15 px-3 py-0.5 rounded-full text-rose-100">
               <span>大一上慢班期末 &amp; 四级（CET-4）全题型冲刺</span>
               <span className="opacity-60">·</span>
-              <span className="text-amber-200">AI 男女双声标准四级听力已上线</span>
+              <span className="text-amber-200">50 道 CET-4 真题原音听力已上线</span>
             </div>
             <h2 className="text-xl sm:text-2xl font-extrabold">大学英语 · 全题型刷题与四六级词法实验室</h2>
             <p className="text-xs sm:text-sm text-rose-100/90">
-              6 大题型 {questions.length} 题 · 15 题 AI 男女声四级听力 · {dictStats.total.toLocaleString()} 词日常/四六级离线大词典 · 四六级词汇自动高亮
+              7 大题型 {questions.length} 题 · 65 题四级听力（15 AI + 50 真题原音）· {dictStats.total.toLocaleString()} 词日常/四六级离线大词典 · 四六级词汇自动高亮
             </p>
           </div>
           <div className="flex gap-2">
@@ -576,16 +581,16 @@ export const EnglishSubjectView: React.FC<EnglishSubjectViewProps> = ({
         ))}
       </DragScrollRow>
 
-      {/* ==================== 1. 题型分章刷题（6 章 × 222 题） ==================== */}
+      {/* ==================== 1. 题型分章刷题（7 章 × 272 题） ==================== */}
       {activeTab === 'practice' && (
         <div className="space-y-4">
-          {/* 6 大题型章节切换（修复电脑端无法拖动 Bug：支持鼠标左键拖拽 + 滚轮横滑 + 左右悬浮箭头） */}
+          {/* 7 大题型章节切换（修复电脑端无法拖动 Bug：支持鼠标左键拖拽 + 滚轮横滑 + 左右悬浮箭头） */}
           <div className="bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-sm space-y-3">
             <DragScrollRow innerClassName="flex items-center gap-2 pb-0.5 px-1">
               {chapters.map((ch) => {
                 const active = ch.id === chapterId
                 const chCount = questions.filter((q) => q.chapterId === ch.id).length
-                const isListeningCh = ch.id === 'listening_writing'
+                const isListeningCh = ch.id === 'listening_writing' || ch.id === 'listening_cet4'
                 return (
                   <button
                     key={ch.id}
@@ -600,7 +605,7 @@ export const EnglishSubjectView: React.FC<EnglishSubjectViewProps> = ({
                       <span>{ch.code} · {ch.title}</span>
                       {isListeningCh && (
                         <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-extrabold ${active ? 'bg-amber-300 text-slate-950' : 'bg-indigo-100 text-indigo-800'}`}>
-                          AI 音频
+                          {ch.id === 'listening_cet4' ? '真题原音' : 'AI 音频'}
                         </span>
                       )}
                     </div>
@@ -638,7 +643,7 @@ export const EnglishSubjectView: React.FC<EnglishSubjectViewProps> = ({
                     {t}
                   </button>
                 ))}
-                {chapterId === 'listening_writing' && (
+                {(chapterId === 'listening_writing' || chapterId === 'listening_cet4') && (
                   <button
                     onClick={() => setOnlyAudio((v) => !v)}
                     className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold border transition ${
@@ -648,7 +653,7 @@ export const EnglishSubjectView: React.FC<EnglishSubjectViewProps> = ({
                     }`}
                   >
                     <Headphones className="w-3.5 h-3.5" />
-                    仅看 AI 语音听力题 (15题)
+                    仅看带音频听力题 ({chapterAudioCount}题)
                   </button>
                 )}
               </div>
@@ -722,7 +727,11 @@ export const EnglishSubjectView: React.FC<EnglishSubjectViewProps> = ({
                             : 'bg-rose-50 text-rose-700 border-rose-200'
                         }`}
                       >
-                        {isCet4Listening ? 'AI 四级听力' : q.type}
+                        {isCet4Listening
+                          ? listeningScript?.sourceKind === 'cet4-real'
+                            ? 'CET-4 真题听力'
+                            : 'AI 四级听力'
+                          : q.type}
                       </span>
                       <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
                         {q.difficulty}

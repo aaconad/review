@@ -110,7 +110,7 @@ export const ListeningExamPlayer: React.FC<ListeningExamPlayerProps> = ({
             {script.section}
           </span>
           <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white/12 text-sky-200 border border-white/15">
-            AI 神经语音 · {script.voiceLabel}
+            {script.sourceKind === 'cet4-real' ? 'CET-4 真题原音' : 'AI 神经语音'} · {script.voiceLabel}
           </span>
           <span className="text-[11px] font-mono text-indigo-200">
             四级标准语速 ~125 WPM

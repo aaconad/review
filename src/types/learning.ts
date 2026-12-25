@@ -141,6 +141,7 @@ export type EnglishChapterId =
   | 'grammar'
   | 'translation'
   | 'listening_writing'
+  | 'listening_cet4'
 
 export interface EnglishQuestion {
   id: string

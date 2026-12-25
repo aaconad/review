@@ -1,3 +1,5 @@
+import { CET4_LISTENING_SCRIPTS } from './cet4ListeningScripts'
+
 export interface ListeningTurn {
   speaker: string
   gender: 'male' | 'female'
@@ -11,11 +13,13 @@ export interface ListeningAudioScript {
   audioFile: string
   durationSec: number
   voiceLabel: string
+  /** 'cet4-real' = 真题原音（题干由 AI 补读）；缺省为全部 AI 语音 */
+  sourceKind?: 'ai' | 'cet4-real'
   turns: ListeningTurn[]
   questionAudioText: string
 }
 
-export const LISTENING_SCRIPTS: Record<string, ListeningAudioScript> = {
+const AI_LISTENING_SCRIPTS: Record<string, ListeningAudioScript> = {
   "eng-lw-01": {
     "id": "eng-lw-01",
     "section": "Section B · Long Conversation",
@@ -326,4 +330,9 @@ export const LISTENING_SCRIPTS: Record<string, ListeningAudioScript> = {
     ],
     "questionAudioText": "Question 28: What does the speaker advocate regarding urban payment systems?"
   }
+}
+
+export const LISTENING_SCRIPTS: Record<string, ListeningAudioScript> = {
+  ...AI_LISTENING_SCRIPTS,
+  ...CET4_LISTENING_SCRIPTS,
 }

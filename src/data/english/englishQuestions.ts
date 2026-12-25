@@ -1,9 +1,10 @@
 import type { EnglishChapterMeta, EnglishQuestion } from '../../types/learning'
 import { QUESTIONS_PART_1 } from './questionsPart1'
 import { QUESTIONS_PART_2 } from './questionsPart2'
+import { CET4_LISTENING_QUESTIONS } from './questionsCet4'
 
 /**
- * 大学英语（大一上慢班期末 + 历年 CET-4）6 大题型章节元数据
+ * 大学英语（大一上慢班期末 + 历年 CET-4）7 大题型章节元数据
  * 分值权重严格对应《大学交际英语3》期末考试说明与全国 CET-4 考纲
  */
 export const ENGLISH_CHAPTERS: EnglishChapterMeta[] = [
@@ -79,12 +80,25 @@ export const ENGLISH_CHAPTERS: EnglishChapterMeta[] = [
       '命题作文（≥120–150词）坚持“三段论”：亮眼开篇（With / As is acknowledged）→ 辩证或平行双论点 → 举措+倒装/虚拟金句收尾。',
     ],
   },
+  {
+    id: 'listening_cet4',
+    code: 'Module 07',
+    title: 'CET-4 历年真题听力',
+    subtitle: '2024年12月 / 2024年6月两套真题 · 原音录音 · 50 题',
+    examWeight: '四级听力 35% · 全真考场模式',
+    strategyTips: [
+      '真题原音按考场顺序播放：Section A 短篇新闻 7 题、Section B 长对话 8 题、Section C 听力篇章 10 题。',
+      '录音只放一遍：先利用 Directions 时间划出选项差异关键词，再抓首句主旨、转折词、最高级、数字与因果信号。',
+      '做完后对照原文精听，整理“同义替换”和“排除项”，比盲目刷十套题更提分。',
+    ],
+  },
 ]
 
 /**
- * 全部 6 大题型 222 道题库汇总（合并 Part 1 与 Part 2）
+ * 全部 7 大题型 272 道题库汇总（合并 Part 1、Part 2 与 50 道 CET-4 真题听力）
  */
 export const ALL_ENGLISH_QUESTIONS: EnglishQuestion[] = [
   ...QUESTIONS_PART_1,
   ...QUESTIONS_PART_2,
+  ...CET4_LISTENING_QUESTIONS,
 ]
