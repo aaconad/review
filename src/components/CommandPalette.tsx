@@ -112,9 +112,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         id: 'sub-xigai',
         group: '文科冲刺',
-        title: '习概 · 247 道期末选择题库 + 简答/材料/论述',
-        subtitle: '160 单选 + 87 多选（含答案与易错提醒）· 导论与第1-12/16-17章核心挖空',
-        keywords: 'xigai 习概 五中全会 二十届 全面从严治党 选择题 多选 单选 简答 材料 论述 思政',
+        title: '习概 · 思考题背诵要点 + 247 道期末选择题库',
+        subtitle: '32 题要点与记忆钩子、期末复习清单 · 160 单选 + 87 多选 · 简答/材料/论述框架',
+        keywords: 'xigai 习概 思考题 背诵要点 期末复习 记忆钩子 五中全会 二十届 全面从严治党 选择题 多选 单选 简答 材料 论述 思政',
         icon: <Landmark className="w-4 h-4 text-red-600" />,
         action: () => onJumpSubject('xigai'),
       },

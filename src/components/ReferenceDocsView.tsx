@@ -9,9 +9,9 @@ import {
   Star,
 } from 'lucide-react'
 import type {
-  MilitaryReferenceBlock,
-  MilitaryReferenceDoc,
-} from '../data/humanities/militaryReferences'
+  ReferenceBlock,
+  ReferenceDoc,
+} from '../data/humanities/referenceTypes'
 import { loadViewState, saveViewState } from '../utils/viewMemory'
 import { triggerFlipFx } from '../utils/fxEngine'
 
@@ -23,24 +23,31 @@ type RefViewState = {
   maskAnswers: boolean
 }
 
-interface MilitaryReferencesViewProps {
-  docs: MilitaryReferenceDoc[]
+interface ReferenceDocsViewProps {
+  docs: ReferenceDoc[]
   isRed: boolean
+  /** 区分不同学科的阅读记忆（如 military / xigai） */
+  viewKey: string
 }
 
 /**
- * 军理「优先参考资料」：两份课程下发文档的全文阅读器。
- * 正向收录原文（含图片表格转写、材料题与参考答案），并支持 Word 原件下载和背题模式。
+ * 「优先参考资料」全文阅读器（军理 / 习概共用）。
+ * 正向收录课程下发文档原文，支持 Word 原件下载和背题模式（遮住答案与要点）。
  */
-export const MilitaryReferencesView: React.FC<MilitaryReferencesViewProps> = ({ docs, isRed }) => {
+export const ReferenceDocsView: React.FC<ReferenceDocsViewProps> = ({
+  docs,
+  isRed,
+  viewKey,
+}) => {
+  const storageKey = `ref-view:${viewKey}`
   const firstDocId = docs[0]?.id ?? ''
   const initial = useMemo(
     () =>
-      loadViewState<RefViewState>('military-ref-view', {
+      loadViewState<RefViewState>(storageKey, {
         docId: firstDocId,
         maskAnswers: false,
       }),
-    [firstDocId],
+    [storageKey, firstDocId],
   )
   const [docId, setDocId] = useState(() =>
     docs.some((d) => d.id === initial.docId) ? initial.docId : firstDocId,
@@ -49,10 +56,13 @@ export const MilitaryReferencesView: React.FC<MilitaryReferencesViewProps> = ({ 
   const [revealed, setRevealed] = useState<Record<string, boolean>>({})
 
   useEffect(() => {
-    saveViewState<RefViewState>('military-ref-view', { docId, maskAnswers })
-  }, [docId, maskAnswers])
+    saveViewState<RefViewState>(storageKey, { docId, maskAnswers })
+  }, [storageKey, docId, maskAnswers])
 
   const activeDoc = docs.find((d) => d.id === docId) ?? docs[0]
+  const activeHasMaskable = activeDoc?.sections.some((section) =>
+    section.blocks.some((block) => block.kind === 'answers'),
+  )
 
   if (!activeDoc) return null
 
@@ -80,7 +90,7 @@ export const MilitaryReferencesView: React.FC<MilitaryReferencesViewProps> = ({ 
     if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  const renderBlock = (block: MilitaryReferenceBlock, key: string) => {
+  const renderBlock = (block: ReferenceBlock, key: string) => {
     switch (block.kind) {
       case 'paragraph':
         return (
@@ -115,6 +125,7 @@ export const MilitaryReferencesView: React.FC<MilitaryReferencesViewProps> = ({ 
         )
       case 'answers': {
         const hidden = maskAnswers && !revealed[key]
+        const answerLabel = block.label ?? '参考答案'
         if (hidden) {
           return (
             <div key={key} className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-4">
@@ -127,7 +138,7 @@ export const MilitaryReferencesView: React.FC<MilitaryReferencesViewProps> = ({ 
                 className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${accentButton}`}
               >
                 <Eye className="h-3.5 w-3.5" />
-                点击显示参考答案（{block.items.length} 题）
+                点击显示{answerLabel}（{block.items.length} 条）
               </button>
               <p className="mt-2 text-[11px] text-slate-500">
                 已开启背题模式：先独立作答，再核对要点。
@@ -139,7 +150,7 @@ export const MilitaryReferencesView: React.FC<MilitaryReferencesViewProps> = ({ 
           <div key={key} className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${accentSoft}`}>
-                参考答案
+                {answerLabel}
               </span>
               {maskAnswers && (
                 <button
@@ -152,15 +163,38 @@ export const MilitaryReferencesView: React.FC<MilitaryReferencesViewProps> = ({ 
               )}
             </div>
             <div className="space-y-2">
-              {block.items.map((item, index) => (
-                <p key={index} className="text-xs sm:text-sm leading-7 text-slate-700 whitespace-pre-line">
-                  {item}
-                </p>
-              ))}
+              {block.items.map((item, index) =>
+                block.bulleted ? (
+                  <div key={index} className="flex gap-2.5 text-xs sm:text-sm leading-7 text-slate-700">
+                    <span className={`mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full ${accentBullet}`} />
+                    <span className="whitespace-pre-line">{item}</span>
+                  </div>
+                ) : (
+                  <p key={index} className="text-xs sm:text-sm leading-7 text-slate-700 whitespace-pre-line">
+                    {item}
+                  </p>
+                ),
+              )}
             </div>
           </div>
         )
       }
+      case 'hook':
+        return (
+          <div
+            key={key}
+            className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs sm:text-sm leading-6 text-amber-950"
+          >
+            {block.label && <span className="font-bold">{block.label}：</span>}
+            {block.text}
+          </div>
+        )
+      case 'subheading':
+        return (
+          <h4 key={key} className="pt-1 text-sm font-bold text-slate-900">
+            {block.text}
+          </h4>
+        )
       case 'table':
         return (
           <div key={key} className="space-y-2">
@@ -242,24 +276,26 @@ export const MilitaryReferencesView: React.FC<MilitaryReferencesViewProps> = ({ 
               优先参考资料
             </span>
             <span className="text-xs text-slate-500">
-              共 {docs.length} 份 · 原文完整收录 · 置于军理首位
+              共 {docs.length} 份 · 原文完整收录 · 学科内优先展示
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setMaskAnswers((value) => !value)
-              setRevealed({})
-            }}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
-              maskAnswers
-                ? accentButton
-                : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
-            }`}
-          >
-            {maskAnswers ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-            {maskAnswers ? '关闭背题模式（显示答案）' : '开启背题模式（隐藏参考答案）'}
-          </button>
+          {activeHasMaskable && (
+            <button
+              type="button"
+              onClick={() => {
+                setMaskAnswers((value) => !value)
+                setRevealed({})
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                maskAnswers
+                  ? accentButton
+                  : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
+              }`}
+            >
+              {maskAnswers ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+              {maskAnswers ? '关闭背题模式（显示要点）' : '开启背题模式（隐藏要点）'}
+            </button>
+          )}
         </div>
 
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -291,7 +327,7 @@ export const MilitaryReferencesView: React.FC<MilitaryReferencesViewProps> = ({ 
         </div>
 
         <p className="text-[11px] leading-relaxed text-slate-500">
-          两份资料已按原文顺序完整收录，材料题均附参考答案；需要校对时可下载页面下方的 Word 原件。
+          资料已按原文顺序完整收录；需要校对时可下载页面下方的 Word 原件。
         </p>
       </div>
 

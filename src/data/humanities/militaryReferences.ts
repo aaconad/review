@@ -6,42 +6,9 @@
  * 如需校对，请以 public/docs/military/ 下的原始文件为准。
  */
 
-export type MilitaryReferenceBlock =
-  | { kind: 'paragraph'; text: string }
-  | { kind: 'item'; text: string }
-  | { kind: 'question'; text: string }
-  | { kind: 'material'; label: string; text: string }
-  | { kind: 'answers'; items: string[] }
-  | {
-      kind: 'table'
-      caption?: string
-      headers: string[]
-      rows: string[][]
-      total?: [string, string]
-      imagePath?: string
-      imageAlt?: string
-    }
+import type { ReferenceDoc } from './referenceTypes'
 
-export interface MilitaryReferenceSection {
-  id: string
-  heading: string
-  blocks: MilitaryReferenceBlock[]
-}
-
-export interface MilitaryReferenceDoc {
-  id: string
-  badge: string
-  title: string
-  shortTitle: string
-  subtitle: string
-  summary: string
-  fileName: string
-  filePath: string
-  intro: string[]
-  sections: MilitaryReferenceSection[]
-}
-
-export const MILITARY_REFERENCE_DOCS: MilitaryReferenceDoc[] = [
+export const MILITARY_REFERENCE_DOCS: ReferenceDoc[] = [
   {
     id: 'growth',
     badge: '优先资料 01',

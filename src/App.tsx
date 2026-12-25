@@ -649,7 +649,7 @@ export function App() {
             : route.page === 'english'
               ? '大学英语 · 词汇语法刷题馆'
               : route.page === 'xigai'
-                ? '习概 · 247 选择题库与主观题速记'
+                ? '习概 · 优先资料与 247 选择题库'
                 : '军事理论 · 优先资料与真题速记'
 
   const headerSub =
@@ -664,7 +664,7 @@ export function App() {
             : route.page === 'english'
               ? '大一上慢班期末 & 历年四级全题型'
               : route.page === 'xigai'
-                ? '247 选择全量题库 · 10 大专题挖空 · 20 道主观题'
+                ? '优先资料 2 份 · 247 选择全量题库 · 20 道主观题'
                 : '优先资料 2 份 · OpenWHU 真题 · 挖空背诵与自测'
 
   const currentRank = getRankForXp(progressXp.totalXp)

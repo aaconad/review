@@ -21,8 +21,8 @@ import {
 } from 'lucide-react'
 import { loadViewState, saveViewState } from '../utils/viewMemory'
 import { triggerCorrectFx, triggerFlipFx, triggerWrongFx } from '../utils/fxEngine'
-import { MilitaryReferencesView } from './MilitaryReferencesView'
-import type { MilitaryReferenceDoc } from '../data/humanities/militaryReferences'
+import { ReferenceDocsView } from './ReferenceDocsView'
+import type { ReferenceDoc } from '../data/humanities/referenceTypes'
 
 export interface HumanitiesTopic {
   id: string
@@ -90,7 +90,7 @@ export interface HumanitiesSubjectData {
   quizzes: HumanitiesQuiz[]
   essays: HumanitiesEssay[]
   /** 优先参考资料的全文文档（军理） */
-  references?: MilitaryReferenceDoc[]
+  references?: ReferenceDoc[]
   /** 选择题库来源、模拟规则与易错提醒 */
   quizNotice?: string[]
 }
@@ -549,7 +549,7 @@ export const HumanitiesSubjectView: React.FC<HumanitiesSubjectViewProps> = ({
 
       {/* 0. 优先参考资料全文 */}
       {tab === 'refs' && hasReferences && (
-        <MilitaryReferencesView docs={data.references!} isRed={isRed} />
+        <ReferenceDocsView key={data.key} docs={data.references!} isRed={isRed} viewKey={data.key} />
       )}
 
       {/* 1. 专题脉络 & 关键词挖空 */}
